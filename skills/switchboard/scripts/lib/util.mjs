@@ -228,9 +228,15 @@ export function pidAlive(pid) {
   }
 }
 
+// On Windows the JS realpath leaves 8.3 short names alone (C:\Users\RUNNER~1\...),
+// while git and most tools report the long name (C:\Users\runneradmin\...), so two
+// paths to one folder compared unequal. The native one expands them (and fixes the
+// drive-letter case). Everywhere else the two behave the same.
+const resolveReal = process.platform === "win32" ? fs.realpathSync.native : fs.realpathSync;
+
 export function realPath(p) {
   try {
-    return fs.realpathSync(p);
+    return resolveReal(p);
   } catch {
     return p;
   }
@@ -244,7 +250,7 @@ export function canon(p) {
   if (canonCache.has(p)) return canonCache.get(p);
   let out;
   try {
-    out = fs.realpathSync(p);
+    out = resolveReal(p);
   } catch {
     const parent = path.dirname(p);
     out = parent === p ? p : path.join(canon(parent), path.basename(p));

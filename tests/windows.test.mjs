@@ -7,7 +7,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { cmdTarget } from "../skills/switchboard/scripts/lib/util.mjs";
+import { spawnSync } from "node:child_process";
+import { cmdTarget, canon, realPath } from "../skills/switchboard/scripts/lib/util.mjs";
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), "switchboard-win-"));
 const touch = (file) => {
@@ -43,4 +44,25 @@ test("cmdTarget refuses a launcher whose program is missing or not named", () =>
   fs.writeFileSync(path.join(dir, "custom.cmd"), "@echo off\r\nnode %~dp0\\tool.js %*\r\n"); // no quoted %dp0% path
   assert.equal(cmdTarget(path.join(dir, "custom.cmd")), null);
   assert.equal(cmdTarget(path.join(dir, "missing.cmd")), null);
+});
+
+// GitHub's Windows runners keep the temp folder under its 8.3 short name
+// (C:\Users\RUNNER~1\...), while git reports the long one (C:\Users\runneradmin\...).
+// A path compared as text then never matched, and `handoff` said a file it had just
+// seen as untracked was committed.
+test("canon and realPath expand Windows 8.3 short names, so both spellings of a folder compare equal", { skip: process.platform !== "win32" && "Windows only" }, (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "switchboard-a-long-folder-name-"));
+  const ps = spawnSync("powershell.exe", ["-NoProfile", "-Command", "(New-Object -ComObject Scripting.FileSystemObject).GetFolder($env:SB_DIR).ShortPath"], {
+    encoding: "utf8",
+    env: { ...process.env, SB_DIR: dir },
+    windowsHide: true,
+  });
+  const short = ps.stdout.trim();
+  if (ps.status !== 0 || !short || short.toLowerCase() === dir.toLowerCase()) return t.skip("this drive has no 8.3 short names");
+  assert.ok(/~\d/.test(short), `expected a short alias, got ${short}`);
+  assert.equal(canon(short).toLowerCase(), canon(dir).toLowerCase());
+  assert.equal(realPath(short).toLowerCase(), realPath(dir).toLowerCase());
+  assert.ok(!/~\d/.test(canon(short)), `still the short name: ${canon(short)}`);
+  // A file that does not exist yet resolves through its existing parent.
+  assert.equal(canon(path.join(short, "new-file.txt")).toLowerCase(), path.join(canon(dir), "new-file.txt").toLowerCase());
 });
