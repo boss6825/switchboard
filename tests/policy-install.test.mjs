@@ -4,7 +4,13 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { sandbox, jobId, WIN } from "./helpers.mjs";
+import { sandbox, jobId, WIN, shimName } from "./helpers.mjs";
+
+// Run an installed `sw` / `switchboard` the way a user would: directly (a symlink), or on Windows through cmd.exe (a .cmd).
+const runShim = (shim, args, opts) => {
+  const { spawnSync } = process.getBuiltinModule("node:child_process");
+  return WIN ? spawnSync("cmd.exe", ["/d", "/c", shim, ...args], opts) : spawnSync(shim, args, opts);
+};
 
 const testsDir = path.dirname(fileURLToPath(import.meta.url));
 
@@ -116,10 +122,15 @@ test("install puts one self-contained copy where each agent looks, then uninstal
     assert.ok(fs.existsSync(path.join(s.home, d, "scripts", "switchboard.mjs")), `${d} has the CLI`);
   }
   assert.ok(!fs.existsSync(path.join(s.home, ".cursor", "skills", "switchboard")), "Cursor reads ~/.claude/skills; no extra copy");
-  const shim = path.join(s.home, ".local", "bin", "switchboard");
-  const short = path.join(s.home, ".local", "bin", "sw");
-  assert.ok(fs.lstatSync(shim).isSymbolicLink());
-  assert.ok(fs.lstatSync(short).isSymbolicLink(), "the short sw command is linked too");
+  const shim = path.join(s.home, ".local", "bin", shimName("switchboard"));
+  const short = path.join(s.home, ".local", "bin", shimName("sw"));
+  if (WIN) {
+    // Windows cannot run a symlink to a .mjs file: install writes launchers.
+    for (const f of [shim, short]) assert.match(fs.readFileSync(f, "utf8"), /REM switchboard-shim[\s\S]*node ".*switchboard\.mjs" %\*/, f);
+  } else {
+    assert.ok(fs.lstatSync(shim).isSymbolicLink());
+    assert.ok(fs.lstatSync(short).isSymbolicLink(), "the short sw command is linked too");
+  }
 
   // The installed copy runs on its own.
   const installed = path.join(s.home, ".claude", "skills", "switchboard", "scripts", "switchboard.mjs");
@@ -194,7 +205,8 @@ test("a deny list needs a named model where the agent's default can't be checked
 test("reinstalling from an installed copy works, and a foreign shim is left alone", () => {
   const s = sandbox({ agents: ["claude"] });
   fs.mkdirSync(path.join(s.home, ".local", "bin"), { recursive: true });
-  fs.writeFileSync(path.join(s.home, ".local", "bin", "switchboard"), "#!/bin/sh\necho old\n");
+  const foreign = WIN ? "@echo old\r\n" : "#!/bin/sh\necho old\n";
+  fs.writeFileSync(path.join(s.home, ".local", "bin", shimName("switchboard")), foreign);
   assert.equal(s.run(["install"]).status, 0);
   const installed = path.join(s.home, ".claude", "skills", "switchboard", "scripts", "switchboard.mjs");
   const { spawnSync } = process.getBuiltinModule("node:child_process");
@@ -202,7 +214,7 @@ test("reinstalling from an installed copy works, and a foreign shim is left alon
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /left it alone/);
   assert.ok(fs.existsSync(installed), "the copy it ran from is still there");
-  assert.equal(fs.readFileSync(path.join(s.home, ".local", "bin", "switchboard"), "utf8"), "#!/bin/sh\necho old\n");
+  assert.equal(fs.readFileSync(path.join(s.home, ".local", "bin", shimName("switchboard")), "utf8"), foreign);
 });
 
 test("spend=included: OpenCode runs free models only and picks one when none is named", () => {
@@ -260,15 +272,29 @@ test("install leaves sw out when another sw command is on PATH; hints use sw onc
   const r = s.run(["install"], { env: { PATH: `${other}${path.delimiter}${s.env.PATH}` } });
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /another sw command is on your PATH/);
-  assert.ok(!fs.existsSync(path.join(s.home, ".local", "bin", "sw")));
+  assert.ok(!fs.existsSync(path.join(s.home, ".local", "bin", shimName("sw"))));
 
   const t = sandbox({ agents: ["claude"] });
   fs.mkdirSync(path.join(t.home, ".local", "bin"), { recursive: true });
   assert.equal(t.run(["install"]).status, 0);
-  const { spawnSync } = process.getBuiltinModule("node:child_process");
-  const viaSw = spawnSync(path.join(t.home, ".local", "bin", "sw"), ["--help"], { cwd: t.repo, env: t.env, encoding: "utf8" });
+  const viaSw = runShim(path.join(t.home, ".local", "bin", shimName("sw")), ["--help"], { cwd: t.repo, env: t.env, encoding: "utf8" });
   assert.equal(viaSw.status, 0, viaSw.stderr);
   assert.match(viaSw.stdout, /Usage: sw <command>/);
+  // The launcher names the command it was run as, so `switchboard` still says switchboard.
+  const viaLong = runShim(path.join(t.home, ".local", "bin", shimName("switchboard")), ["--help"], { cwd: t.repo, env: t.env, encoding: "utf8" });
+  assert.match(viaLong.stdout, /Usage: switchboard <command>/);
+});
+
+test("install re-run replaces its own sw and does not count it as another sw command", () => {
+  const s = sandbox({ agents: ["claude"] });
+  const bin = path.join(s.home, ".local", "bin");
+  fs.mkdirSync(bin, { recursive: true });
+  assert.equal(s.run(["install"]).status, 0);
+  // Now our own sw is on PATH. Installing again must not call it "another sw command".
+  const again = s.run(["install"], { env: { PATH: `${bin}${path.delimiter}${s.env.PATH}` } });
+  assert.equal(again.status, 0, again.stderr);
+  assert.doesNotMatch(again.stdout, /another sw command is on your PATH/);
+  assert.ok(fs.existsSync(path.join(bin, shimName("sw"))));
 });
 
 test("npx: a temporary Switchboard copy on PATH does not stop the links", () => {
@@ -279,11 +305,19 @@ test("npx: a temporary Switchboard copy on PATH does not stop the links", () => 
   const pkg = path.join(path.dirname(s.home), "npx-pkg");
   fs.mkdirSync(npxBin);
   fs.cpSync(path.resolve(testsDir, "..", "skills"), path.join(pkg, "skills"), { recursive: true });
-  for (const n of ["sw", "switchboard"]) fs.symlinkSync(path.join(pkg, "skills", "switchboard", "scripts", "switchboard.mjs"), path.join(npxBin, n));
-  const r = s.run(["install"], { env: { PATH: `${npxBin}:${s.env.PATH}` } });
+  const mjs = path.join(pkg, "skills", "switchboard", "scripts", "switchboard.mjs");
+  for (const n of ["sw", "switchboard"]) {
+    // npm's own shape on Windows: a .cmd naming the .mjs next to it (a symlink elsewhere).
+    if (WIN) fs.writeFileSync(path.join(npxBin, `${n}.cmd`), `@ECHO off\r\n"%dp0%\\..\\npx-pkg\\skills\\switchboard\\scripts\\switchboard.mjs" %*\r\n`);
+    else fs.symlinkSync(mjs, path.join(npxBin, n));
+  }
+  const r = s.run(["install"], { env: { PATH: `${npxBin}${path.delimiter}${s.env.PATH}` } });
   assert.equal(r.status, 0, r.stderr);
   assert.doesNotMatch(r.stdout, /another .* command is on your PATH/);
-  for (const n of ["sw", "switchboard"]) assert.ok(fs.lstatSync(path.join(s.home, ".local", "bin", n)).isSymbolicLink(), n);
+  for (const n of ["sw", "switchboard"]) {
+    const f = path.join(s.home, ".local", "bin", shimName(n));
+    assert.ok(WIN ? fs.readFileSync(f, "utf8").includes("REM switchboard-shim") : fs.lstatSync(f).isSymbolicLink(), n);
+  }
 });
 
 test("policy set refuses values it would silently misread", () => {

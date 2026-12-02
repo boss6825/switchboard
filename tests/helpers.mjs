@@ -11,6 +11,8 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 export const SB = path.join(here, "..", "skills", "switchboard", "scripts", "switchboard.mjs");
 const FAKE = path.join(here, "fakes", "fake-agent.mjs");
 export const WIN = process.platform === "win32";
+// What `install` puts in ~/.local/bin for a command: a symlink named `sw`, or on Windows `sw.cmd`.
+export const shimName = (name) => (WIN ? `${name}.cmd` : name);
 
 // System tools the CLI needs besides the fakes: git everywhere, plus on Windows
 // the folders holding git.exe and (if installed) sqlite3.exe, and System32 (there

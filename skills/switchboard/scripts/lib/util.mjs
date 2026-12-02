@@ -463,5 +463,9 @@ const runs = (bin) => {
   const p = which(bin);
   return !!p && realPath(p) === self;
 };
-export const CLI = path.basename(process.argv[1] || "") === "sw" || runs("sw") ? "sw" : "switchboard";
-export const CLI_ON_PATH = path.basename(process.argv[1] || "") === CLI || runs(CLI);
+// On Windows the sw.cmd / switchboard.cmd launcher runs `node switchboard.mjs`, so
+// argv[1] no longer shows which name was typed; the launcher says so in
+// SWITCHBOARD_COMMAND (and that name is on PATH, since it was just run).
+const viaLauncher = ["sw", "switchboard"].includes(process.env.SWITCHBOARD_COMMAND) ? process.env.SWITCHBOARD_COMMAND : null;
+export const CLI = viaLauncher || (path.basename(process.argv[1] || "") === "sw" || runs("sw") ? "sw" : "switchboard");
+export const CLI_ON_PATH = !!viaLauncher || path.basename(process.argv[1] || "") === CLI || runs(CLI);

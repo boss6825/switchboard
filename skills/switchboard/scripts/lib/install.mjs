@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { allAgents, agent as getAgent } from "./agents/index.mjs";
 import { describePolicy } from "./policy.mjs";
 import { SB_HOME, VERSION, SPEND, loadConfig, setSpend } from "./config.mjs";
-import { home, which, realPath, exists, isDir, tilde, parseArgs, readJSON, writeJSON, die, table, CLI } from "./util.mjs";
+import { home, which, realPath, exists, isDir, tilde, parseArgs, readJSON, writeJSON, die, table, cmdTarget, CLI } from "./util.mjs";
 import { dim, status as paintStatus } from "./ui.mjs";
 
 const SKILL = "switchboard";
@@ -192,12 +192,32 @@ function askSpend() {
 // Commands linked into ~/.local/bin: the full name and the short one.
 const SHIMS = ["switchboard", "sw"];
 
+const WIN = process.platform === "win32";
+// Windows cannot run a symlink to a .mjs file, so the command is a small launcher
+// script instead: sw.cmd / switchboard.cmd.
+const shimFile = (name) => (WIN ? `${name}.cmd` : name);
+const CMD_MARKER = "REM switchboard-shim";
+
+// The launcher text. SWITCHBOARD_COMMAND lets help and hints say `sw` (or
+// `switchboard`) as typed: through node the script no longer sees its own name.
+const cmdShim = (name, target) => `@ECHO off\r\n${CMD_MARKER}\r\nSETLOCAL\r\nSET "SWITCHBOARD_COMMAND=${name}"\r\nnode "${target}" %*\r\nEXIT /B %ERRORLEVEL%\r\n`;
+
 function isOurShim(p) {
   try {
+    if (WIN) return fs.readFileSync(p, "utf8").includes(CMD_MARKER);
     return fs.lstatSync(p).isSymbolicLink() && fs.readlinkSync(p).includes(path.join(".switchboard", "app"));
   } catch {
     return false;
   }
+}
+
+// Is this command on PATH Switchboard itself (so it is not a clash)? Elsewhere:
+// it resolves to switchboard.mjs. On Windows it is a .cmd, so look inside: our own
+// launcher, or the one npm writes for the switchboard-pro package.
+function isSwitchboard(found) {
+  if (path.basename(realPath(found)) === "switchboard.mjs") return true;
+  if (!WIN || !/\.(cmd|bat)$/i.test(found)) return false;
+  return isOurShim(found) || path.basename(cmdTarget(found) || "") === "switchboard.mjs";
 }
 
 export function cmdInstall(argv) {
@@ -217,7 +237,7 @@ export function cmdInstall(argv) {
   for (const [dir, agents] of targets) console.log(`- ${tilde(path.join(dir, SKILL))}  (read by ${[...new Set(agents)].map((n) => getAgent(n).label).join(", ")})`);
   console.log(`- ${tilde(app)}  (the command-line tool itself)`);
   const linkShim = !o["no-shim"] && (onPath(shimDir) || isDir(shimDir));
-  if (linkShim) for (const name of SHIMS) console.log(`- ${tilde(path.join(shimDir, name))} -> ${tilde(target)}`);
+  if (linkShim) for (const name of SHIMS) console.log(`- ${tilde(path.join(shimDir, shimFile(name)))} -> ${tilde(target)}`);
 
   const blocked = [...targets.keys()].map((d) => path.join(d, SKILL)).filter((d) => !ownedOrAbsent(d));
   if (blocked.length && !o.force) die(`these folders exist and were not created by Switchboard; not touching them (use --force to replace):\n${blocked.map((b) => `  ${b}`).join("\n")}`);
@@ -244,23 +264,25 @@ export function cmdInstall(argv) {
   if (linkShim) {
     fs.mkdirSync(shimDir, { recursive: true });
     for (const name of SHIMS) {
-      const shim = path.join(shimDir, name);
+      const shim = path.join(shimDir, shimFile(name));
       let cur = null;
       try {
         cur = fs.lstatSync(shim);
       } catch {}
-      // `switchboard` replaces any old link (earlier installs made it); the short
-      // `sw` is a common name, so it replaces only a link Switchboard made.
-      const ours = cur?.isSymbolicLink() && (name === "switchboard" || isOurShim(shim));
+      // Elsewhere `switchboard` replaces any old link (earlier installs made it); the
+      // short `sw` is a common name, so it replaces only a link Switchboard made. A
+      // Windows launcher is only ever replaced when it carries our marker.
+      const ours = WIN ? cur && isOurShim(shim) : cur?.isSymbolicLink() && (name === "switchboard" || isOurShim(shim));
       // Only the short name can clash with someone else's tool. A Switchboard copy on
       // PATH (npx puts its own temporary one there while running this) is not a clash.
       const found = name === "sw" && !cur ? which(name) : null;
-      const other = found && path.basename(realPath(found)) !== "switchboard.mjs" ? found : null;
+      const other = found && !isSwitchboard(found) ? found : null;
       if (cur && (ours || o.force)) fs.rmSync(shim);
-      else if (cur) shimNotes.push(`${tilde(shim)} already exists and is not a link Switchboard made; left it alone (--force replaces it).`);
+      else if (cur) shimNotes.push(`${tilde(shim)} already exists and is not ${WIN ? "a launcher" : "a link"} Switchboard made; left it alone (--force replaces it).`);
       else if (other && !o.force) shimNotes.push(`another ${name} command is on your PATH (${tilde(other)}); did not add ${tilde(shim)} (--force adds it).`);
       if (!exists(shim) && !shimNotes.some((n) => n.includes(tilde(shim)))) {
-        fs.symlinkSync(target, shim);
+        if (WIN) fs.writeFileSync(shim, cmdShim(name, target));
+        else fs.symlinkSync(target, shim);
         shims.push(shim);
       }
     }
@@ -292,7 +314,7 @@ export function cmdUninstall(argv) {
     }
   }
   // rec.shim: installs before the short `sw` command recorded a single link.
-  const shims = new Set([...(rec.shims || []), ...(rec.shim ? [rec.shim] : []), ...SHIMS.map((n) => home(".local", "bin", n))]);
+  const shims = new Set([...(rec.shims || []), ...(rec.shim ? [rec.shim] : []), ...SHIMS.map((n) => home(".local", "bin", shimFile(n)))]);
   for (const shim of shims) {
     if (isOurShim(shim)) {
       fs.rmSync(shim);
