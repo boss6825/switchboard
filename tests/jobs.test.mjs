@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { sandbox, jobId, SB } from "./helpers.mjs";
+import { sandbox, jobId, SB, WIN } from "./helpers.mjs";
 import { classifyError, retryHint } from "../skills/switchboard/scripts/lib/agents/common.mjs";
 
 const AGENTS = ["claude", "codex", "cursor", "opencode", "antigravity"];
@@ -243,11 +243,20 @@ test("a crashed supervisor leaves a live agent that cancel still stops", async (
   await new Promise((x) => setTimeout(x, 300));
   const st = s.run(["status", id]).stdout;
   assert.match(st, /lost/);
+  const childPid = Number(fs.readFileSync(pidFile, "utf8"));
+  if (WIN) {
+    // Windows ends a child together with its parent (the agent is not detached there),
+    // so no agent is left running: nothing to cancel, and nothing still editing, so
+    // the write lock is free. That is the safe outcome, not a missing feature.
+    assert.throws(() => process.kill(childPid, 0), "the agent's children died with the supervisor");
+    const again = s.run(["run", "claude", "--wait", "--wait-timeout", "60", "SCENARIO:edit"]);
+    assert.equal(again.status, 0, `a dead job must not hold the write lock: ${again.stderr}`);
+    return;
+  }
   const again = s.run(["run", "claude", "SCENARIO:edit"]);
   assert.match(again.stderr, /already editing/, "an orphaned writer still holds the lock");
   assert.match(s.run(["cancel", id]).stdout, /stopped the agent/);
   await new Promise((x) => setTimeout(x, 500));
-  const childPid = Number(fs.readFileSync(pidFile, "utf8"));
   assert.throws(() => process.kill(childPid, 0), "the agent's children are gone too");
 });
 

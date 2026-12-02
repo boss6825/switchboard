@@ -207,6 +207,17 @@ export function run(bin, args, opts = {}) {
   };
 }
 
+// Stop a process and everything it started. Elsewhere the process is a group
+// leader (spawned detached), so signal the group. Windows has no process groups:
+// taskkill /T walks the tree, and /F because Windows has no SIGTERM to ask nicely
+// with (process.kill there ends a process at once anyway). Throws if nothing was stopped.
+export function killTree(pid, sig = "SIGTERM") {
+  if (!pid) throw new Error("no pid");
+  if (process.platform !== "win32") return process.kill(-pid, sig);
+  const r = spawnSync("taskkill", ["/pid", String(pid), "/T", "/F"], { stdio: "ignore", windowsHide: true });
+  if (r.status !== 0) throw new Error(`taskkill exited ${r.status}`);
+}
+
 export function pidAlive(pid) {
   if (!pid) return false;
   try {

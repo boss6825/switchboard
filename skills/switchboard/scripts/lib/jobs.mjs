@@ -30,8 +30,10 @@ import { snapshot, diffSnapshots, git, repoRoot, defaultBranch } from "./git.mjs
 import { agent as getAgent, agentNames } from "./agents/index.mjs";
 import {
   die, usage, readJSON, writeJSON, parseArgs, readStdin, pidAlive, realPath,
-  fmtDuration, clock, oneLine, SbError, childEnv, canon, launcher, CLI, CLI_ON_PATH,
+  fmtDuration, clock, oneLine, SbError, childEnv, canon, launcher, killTree, CLI, CLI_ON_PATH,
 } from "./util.mjs";
+
+const WIN = process.platform === "win32";
 
 export const TERMINAL = new Set(["done", "failed", "cancelled", "timeout", "lost"]);
 const MAX_INLINE_PROMPT = 100_000; // bigger briefs go to a file the agent is told to read
@@ -543,7 +545,7 @@ export function cmdSupervise([id]) {
     log(`stopping agent: ${why}`);
     const signalGroup = (sig) => {
       try {
-        process.kill(-child.pid, sig);
+        killTree(child.pid, sig);
       } catch {
         try {
           child.kill(sig);
@@ -562,7 +564,7 @@ export function cmdSupervise([id]) {
     clearTimeout(timer);
     if (killedFor) {
       try {
-        process.kill(-child.pid, "SIGKILL"); // stragglers the agent started
+        killTree(child.pid, "SIGKILL"); // stragglers the agent started
       } catch {}
     }
     clearInterval(ticker);
@@ -808,14 +810,31 @@ export async function cmdCancel(argv) {
     fs.writeFileSync(path.join(jobDir(j.id), "cancel"), new Date().toISOString());
     const pid = j.state.supervisorPid || j.supervisorPid;
     if (pidAlive(pid)) {
-      process.kill(pid, "SIGTERM");
-      console.log(`Cancelling ${j.id} (supervisor ${pid}).`);
-      continue;
+      if (!WIN) {
+        process.kill(pid, "SIGTERM");
+        console.log(`Cancelling ${j.id} (supervisor ${pid}).`);
+        continue;
+      }
+      // Windows has no SIGTERM: process.kill ends the supervisor at once, before it
+      // records anything, and the job would show as lost. Stop the agent's tree
+      // instead; the supervisor sees it exit, finds the cancel file, and records
+      // "cancelled" with the git changes as usual.
+      if (agentAlive(j)) {
+        try {
+          killTree(j.state.agentPid);
+          console.log(`Cancelling ${j.id} (stopped agent ${j.state.agentPid}; supervisor ${pid} records it).`);
+          continue;
+        } catch {}
+      }
+      // The agent has not started (or is already gone): end the supervisor and record it here.
+      try {
+        killTree(pid);
+      } catch {}
     }
-    // No supervisor: stop the agent's whole process group ourselves.
+    // No supervisor: stop the agent's whole process tree ourselves.
     const group = (sig) => {
       try {
-        process.kill(-j.state.agentPid, sig);
+        killTree(j.state.agentPid, sig);
       } catch {}
     };
     if (agentAlive(j)) {
