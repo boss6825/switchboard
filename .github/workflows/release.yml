@@ -45,7 +45,13 @@ concurrency:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    # Windows runs the same suite: the launcher, cancel and install code has Windows-only paths.
+    # fail-fast is off so one OS failing does not hide the other's result.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
