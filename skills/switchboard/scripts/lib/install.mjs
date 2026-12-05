@@ -245,7 +245,7 @@ export function cmdInstall(argv) {
   // has no terminal, so it passes --spend after asking the user in chat.
   const prior = loadConfig().spend;
   const spend = o.spend || (SPEND.includes(prior) ? prior : askSpend()) || "included";
-  const spendNote = o.spend || SPEND.includes(prior) ? null : process.stdin.isTTY ? null : `No terminal to ask in, so sub-agents use free and plan-included models only. To allow paid models: ${CLI} policy spend any`;
+  const noSpendPrompt = !(o.spend || SPEND.includes(prior)) && !process.stdin.isTTY;
   if (o["dry-run"]) return console.log(`\nSub-agent spending: ${spend}\n(dry run: nothing written)`);
 
   // Stage a copy first: when this runs from an installed copy, `src` is one of
@@ -290,15 +290,32 @@ export function cmdInstall(argv) {
   if (spend !== prior) setSpend(spend);
   writeJSON(path.join(SB_HOME, "install.json"), { version: VERSION, at: new Date().toISOString(), targets: [...targets.keys()].map((d) => path.join(d, SKILL)), shims });
 
+  // Recommend `sw` only if it will work in a new terminal: a launcher we just made
+  // in a folder on PATH, or a Switchboard command already on PATH (npm -g). npx's
+  // own copy is on PATH only while npx runs, so it does not count.
+  const lasting = (name) => {
+    if (shims.some((s) => path.basename(s, path.extname(s)) === name) && onPath(shimDir)) return true;
+    const found = which(name);
+    return !!found && isSwitchboard(found) && !found.split(/[\\/]/).includes("_npx");
+  };
+  const ready = ["sw", "switchboard"].find(lasting);
+  // Otherwise the full path: a quoted ~ is not expanded by every shell (PowerShell, cmd).
+  const run = ready || `node "${target}"`;
+
   console.log("\nDone.");
-  console.log(`- Sub-agent spending: ${spend === "included" ? "free and plan-included models only (OpenCode free models, Cursor Grok without -fast, Codex at standard speed, Antigravity without AI credits)" : "any model, including ones billed at API prices"}. Change: ${CLI} policy spend included|any`);
-  if (spendNote) console.log(`- ${spendNote}`);
+  console.log(`- Sub-agent spending: ${spend === "included" ? "free and plan-included models only (OpenCode free models, Cursor Grok without -fast, Codex at standard speed, Antigravity without AI credits)" : "any model, including ones billed at API prices"}. Change: ${run} policy spend included|any`);
+  if (noSpendPrompt) console.log(`- No terminal to ask in, so sub-agents use free and plan-included models only. To allow paid models: ${run} policy spend any`);
   for (const n of shimNotes) console.log(`- ${n}`);
   const missingCli = want.filter((r) => !r.bin);
   for (const r of missingCli) console.log(`- ${r.label}: no CLI found, so other agents cannot delegate to it or check its login. Install: ${getAgent(r.agent).installHint}`);
-  if (linkShim && !onPath(shimDir)) console.log(`- ${tilde(shimDir)} is not on your PATH; add it, or run: node ${tilde(target)}`);
+  if (!ready) {
+    const why = o["no-shim"] ? "--no-shim was given" : !linkShim ? `${tilde(shimDir)} does not exist` : `${tilde(shimDir)} is not on your PATH`;
+    console.log(`- No sw or switchboard command will work in a new terminal yet (${why}). Until then use: ${run}`);
+    console.log(`  To add them: create ${tilde(shimDir)}, put it on your PATH, open a new terminal, and run install again.`);
+    if (WIN) console.log(`  Or on Windows: npm install -g switchboard-pro (npm's folder is already on PATH), then sw install.`);
+  }
   console.log(`- Restart open agent sessions so they load the new skill.`);
-  console.log(`- Next: ${CLI} doctor   (checks each CLI's login and shows the model policy)`);
+  console.log(`- Next: ${run} doctor   (checks each CLI's login and shows the model policy)`);
 }
 
 export function cmdUninstall(argv) {

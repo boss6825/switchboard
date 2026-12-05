@@ -342,3 +342,36 @@ test("policy set refuses values it would silently misread", () => {
   const saved = JSON.parse(fs.readFileSync(cfg, "utf8")).agents.codex;
   assert.deepEqual(saved, { spend: "any", enabled: false, timeout: 600, chooseModel: false, chooseEffort: true }, "FALSE and Yes are read as written");
 });
+
+test("install without a usable shim folder says sw will not work and gives a command that does", () => {
+  const s = sandbox({ agents: ["claude"] });
+  const bin = path.join(s.home, ".local", "bin");
+  assert.ok(!fs.existsSync(bin), "fresh machine: no ~/.local/bin");
+  const r = s.run(["install"]);
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(!fs.existsSync(bin), "nothing linked");
+  assert.match(r.stdout, /No sw or switchboard command will work in a new terminal yet \(.*does not exist\)/);
+  const next = r.stdout.split("\n").find((l) => l.startsWith("- Next:"));
+  assert.match(next, /^- Next: node ".*switchboard\.mjs" doctor/, "the next step is a command that works now");
+  assert.doesNotMatch(r.stdout, /Next: (sw|switchboard) doctor/);
+  // The command it prints really runs.
+  const installed = path.join(s.home, ".switchboard", "app", "scripts", "switchboard.mjs");
+  const { spawnSync } = process.getBuiltinModule("node:child_process");
+  const v = spawnSync(process.execPath, [installed, "--version"], { cwd: s.repo, env: s.env, encoding: "utf8" });
+  assert.equal(v.status, 0, v.stderr);
+
+  // A folder that exists but is not on PATH is the same story.
+  const t = sandbox({ agents: ["claude"] });
+  fs.mkdirSync(path.join(t.home, ".local", "bin"), { recursive: true });
+  const r2 = t.run(["install"]);
+  assert.match(r2.stdout, /not on your PATH\)/);
+  assert.match(r2.stdout, /- Next: node ".*switchboard\.mjs" doctor/);
+
+  // With the folder on PATH, sw is recommended.
+  const u = sandbox({ agents: ["claude"] });
+  const ubin = path.join(u.home, ".local", "bin");
+  fs.mkdirSync(ubin, { recursive: true });
+  const r3 = u.run(["install"], { env: { PATH: `${ubin}${path.delimiter}${u.env.PATH}` } });
+  assert.match(r3.stdout, /- Next: sw doctor/);
+  assert.doesNotMatch(r3.stdout, /will work in a new terminal yet/);
+});

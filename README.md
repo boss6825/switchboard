@@ -49,7 +49,14 @@ Where the skill is copied (as few copies as possible):
 | OpenCode only | `~/.config/opencode/skills/switchboard` | |
 | Antigravity | `~/.gemini/antigravity-cli/skills/switchboard` | |
 
-The tool lives at `~/.switchboard/app`, with `~/.local/bin/switchboard` and `~/.local/bin/sw` linked to it. If another `sw` is already on your PATH, that link is skipped (`--force` adds it anyway). An agent running the install passes `--spend`; with neither a prompt nor `--spend`, install picks free-only.
+The tool lives at `~/.switchboard/app`, with `~/.local/bin/switchboard` and `~/.local/bin/sw` linked to it (on Windows, `sw.cmd` and `switchboard.cmd` launchers). The links are made only if `~/.local/bin` exists or is on your PATH; otherwise install says so and prints a `node ".../switchboard.mjs"` command to use instead. If another `sw` is already on your PATH, that link is skipped (`--force` adds it anyway). An agent running the install passes `--spend`; with neither a prompt nor `--spend`, install picks free-only.
+
+**Windows:** `~/.local/bin` is usually not on PATH there, so install the npm package globally (npm's folder is on PATH), then add the skill. Both commands then work from a new terminal:
+
+```powershell
+npm install -g switchboard-pro
+sw install
+```
 
 **Other ways to install**
 
