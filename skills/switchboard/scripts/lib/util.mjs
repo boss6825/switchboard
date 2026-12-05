@@ -516,7 +516,10 @@ export function table(rows, headers, { paint } = {}) {
 const self = realPath(process.argv[1] || "");
 const runs = (bin) => {
   const p = which(bin);
-  return !!p && realPath(p) === self;
+  if (!p) return false;
+  if (realPath(p) === self) return true;
+  // Windows: npm's sw.cmd (npm install -g) is a launcher; compare the script it runs.
+  return process.platform === "win32" && /\.(cmd|bat)$/i.test(p) && realPath(cmdTarget(p) || "") === self;
 };
 // On Windows the sw.cmd / switchboard.cmd launcher runs `node switchboard.mjs`, so
 // argv[1] no longer shows which name was typed; the launcher says so in
