@@ -23,6 +23,7 @@ const KIND_HINT = {
   "model-gone": `the model is missing, retired, or does not accept this setting. Check: ${CLI} models <agent>.`,
   policy: "the user's policy refused this. Do not work around it; tell the user.",
   timeout: "the job ran out of time. Resume it with a narrower task, or raise --timeout.",
+  "stop-incomplete": "the agent was stopped, but processes it started are still running (pids above). Stop them yourself before trusting the workspace.",
   "task-failed": "the agent ran but did not finish. Resume with what went wrong, or rerun once one step up, or do it yourself.",
 };
 import { bold, dim, status as paintStatus } from "./ui.mjs";
@@ -30,7 +31,7 @@ import { snapshot, diffSnapshots, git, repoRoot, defaultBranch } from "./git.mjs
 import { agent as getAgent, agentNames } from "./agents/index.mjs";
 import {
   die, usage, readJSON, writeJSON, parseArgs, readStdin, pidAlive, realPath,
-  fmtDuration, clock, oneLine, SbError, childEnv, canon, launcher, killTree, CLI, CLI_ON_PATH,
+  fmtDuration, clock, oneLine, SbError, childEnv, canon, launcher, killTree, processTree, CLI, CLI_ON_PATH,
 } from "./util.mjs";
 
 const WIN = process.platform === "win32";
@@ -539,10 +540,16 @@ export function cmdSupervise([id]) {
   child.stderr.on("data", (chunk) => stderr.write(chunk));
 
   const ticker = setInterval(flush, 1000);
+  const cancelFile = path.join(dir, "cancel");
+  let tree = []; // Windows: the agent's process tree when it was told to stop
+  let closed = false;
   function kill(why) {
     if (killedFor) return;
     killedFor = why;
     log(`stopping agent: ${why}`);
+    // Windows: note every process the agent started before the kill, so each one
+    // can be confirmed gone afterwards (elsewhere the process group covers them).
+    if (WIN) tree = processTree(child.pid);
     const signalGroup = (sig) => {
       try {
         killTree(child.pid, sig);
@@ -554,18 +561,49 @@ export function cmdSupervise([id]) {
     };
     signalGroup("SIGTERM");
     setTimeout(() => signalGroup("SIGKILL"), 5000).unref();
+    // The agent may not die (access denied, an ignored signal). Then say so instead
+    // of pretending: nothing is recorded as stopped, the cancel marker is taken
+    // back, and a later cancel can try again.
+    setTimeout(() => {
+      if (closed || !pidAlive(child.pid)) return;
+      log(`could not stop the agent (pid ${child.pid}) for: ${why}`);
+      state.stopFailed = { why, pid: child.pid, at: Date.now() };
+      fs.rmSync(cancelFile, { force: true });
+      killedFor = null;
+      dirty = true;
+      flush();
+    }, 8000);
   }
   const timer = setTimeout(() => kill(`timeout after ${job.timeoutSec}s`), job.timeoutSec * 1000);
   process.on("SIGTERM", () => kill("cancelled"));
   process.on("SIGINT", () => kill("cancelled"));
+  // Windows has no SIGTERM to ask the supervisor with, so `sw cancel` drops the
+  // cancel marker and the supervisor, which owns the agent, does the stopping.
+  const watchCancel = WIN ? setInterval(() => !killedFor && fs.existsSync(cancelFile) && kill("cancelled"), 300) : null;
   child.on("error", (err) => log(`could not start ${spec.bin}: ${err.message}`));
 
-  child.on("close", (code, signal) => {
+  child.on("close", async (code, signal) => {
+    closed = true;
     clearTimeout(timer);
+    clearInterval(watchCancel);
+    let leftover = [];
     if (killedFor) {
       try {
-        killTree(child.pid, "SIGKILL"); // stragglers the agent started
+        killTree(child.pid, "SIGKILL"); // stragglers the agent started (its process group elsewhere)
       } catch {}
+      if (WIN) {
+        // The agent is gone; its children may not be. They still name it as their
+        // parent, so find them again, stop each, and confirm.
+        const pids = [...new Set([...tree, ...processTree(child.pid)])].filter((p) => p !== child.pid);
+        for (const p of pids.filter(pidAlive)) {
+          try {
+            killTree(p);
+          } catch {}
+        }
+        for (let t = 0; t < 5000 && pids.some(pidAlive); t += 200) await new Promise((r) => setTimeout(r, 200));
+        leftover = pids.filter(pidAlive);
+        if (leftover.length) log(`still running after the stop: pid ${leftover.join(", ")}`);
+      }
     }
     clearInterval(ticker);
     const cancelled = fs.existsSync(path.join(dir, "cancel"));
@@ -578,6 +616,11 @@ export function cmdSupervise([id]) {
     else if (code === 0 && finalEvent && !finalEvent.isError) state.status = "done";
     else if (code === 0 && !finalEvent && adapter.successOnCleanExit && !state.agentErrors?.length) state.status = "done";
     else state.status = "failed";
+    // A stop is only a stop when everything it should have ended has ended.
+    if (leftover.length) {
+      state.status = "failed";
+      state.error = `${killedFor}: the agent stopped, but processes it started are still running (pid ${leftover.join(", ")}). Stop them yourself.`;
+    }
 
     // The answer is what the agent said after its last tool call; earlier
     // messages are mostly narration ("I'll read X...").
@@ -617,6 +660,7 @@ export function cmdSupervise([id]) {
       state.error ||= killedFor || agentSaid || state.agentErrors?.slice(-1)[0] || errTail || `agent exited with code ${code}${signal ? ` (${signal})` : ""}`;
       state.errorKind = killedFor === "cancelled" || state.status === "cancelled" ? "cancelled" : killedFor?.startsWith("timeout") ? "timeout" : killedFor?.startsWith("policy") ? "policy" : classifyError([state.error, ...(state.agentErrors || []), errTail].join("\n"));
       state.retryAfter = state.errorKind === "rate-limit" ? retryHint([state.error, ...(state.agentErrors || []), errTail].join("\n")) : null;
+      if (leftover.length) state.errorKind = "stop-incomplete";
     }
     dirty = true;
     flush();
@@ -825,19 +869,30 @@ export async function cmdCancel(argv) {
         console.log(`Cancelling ${j.id} (supervisor ${pid}).`);
         continue;
       }
-      // Windows has no SIGTERM: process.kill ends the supervisor at once, before it
-      // records anything, and the job would show as lost. Stop the agent's tree
-      // instead; the supervisor sees it exit, finds the cancel file, and records
-      // "cancelled" with the git changes as usual.
+      // Windows has no SIGTERM: process.kill would end the supervisor at once, before
+      // it records anything. The supervisor watches for the cancel marker instead and
+      // stops the agent itself: it owns the agent, knows every process it started,
+      // and records "cancelled" only once all of them are confirmed gone. Wait for
+      // that verdict and report it, rather than assuming the kill worked.
       if (agentAlive(j)) {
-        let err = null;
-        try {
-          killTree(agentPid);
-        } catch (e) {
-          err = e;
+        console.log(`Cancelling ${j.id} (supervisor ${pid})...`);
+        const since = Date.now();
+        let st = null;
+        for (let t = 0; t < 30000; t += 300) {
+          st = readJSON(path.join(jobDir(j.id), "state.json"), {});
+          if (TERMINAL.has(st.status) || (st.stopFailed && st.stopFailed.at >= since)) break;
+          await new Promise((r) => setTimeout(r, 300));
         }
-        if (await gone([agentPid])) console.log(`Cancelling ${j.id} (stopped agent ${agentPid}; supervisor ${pid} records it).`);
-        else couldNotStop(`agent ${agentPid}`, err);
+        if (st.status === "cancelled") console.log(`${j.id} cancelled: the agent and every process it started have exited.`);
+        else if (st.errorKind === "stop-incomplete") {
+          process.stderr.write(`${j.id}: ${st.error}\n`);
+          process.exitCode = 1;
+        } else if (TERMINAL.has(st.status)) console.log(`${j.id} ended as ${st.status} before the cancel took effect.`);
+        else if (st.stopFailed?.at >= since) couldNotStop(`agent ${st.stopFailed.pid}`, null);
+        else {
+          process.stderr.write(`${j.id}: still stopping after 30s; nothing was recorded yet. Check: ${CLI} status ${j.id}\n`);
+          process.exitCode = 1;
+        }
         continue;
       }
       // The agent has not started (or is already gone): end the supervisor and record it here.

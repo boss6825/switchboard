@@ -77,10 +77,12 @@ const flag = (f) => {
 };
 
 async function slowPart() {
-  if (scenario !== "slow") return;
+  if (scenario !== "slow" && scenario !== "orphan") return;
   const { spawn } = await import("node:child_process");
   // A long-running grandchild (cancel must stop it too). node instead of `sleep`, which Windows lacks.
-  const c = spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)"], { stdio: "ignore", windowsHide: true });
+  // "orphan": the grandchild is detached, so on Windows it does not die with the agent
+  // the way an ordinary child does; only stopping it by name in the tree ends it.
+  const c = spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)"], { stdio: "ignore", windowsHide: true, detached: scenario === "orphan" });
   if (process.env.FAKE_CHILD_PID) fs.writeFileSync(process.env.FAKE_CHILD_PID, String(c.pid));
   await sleep(30000);
 }

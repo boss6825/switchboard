@@ -359,34 +359,101 @@ test("wait and tail -f stop cleanly when the job is removed while they run", asy
   assert.match(t.out, /was removed/);
 });
 
+// Stop a test job's leftovers whatever the hooks did (Windows: the whole tree by pid).
+const stopTree = (pid) => {
+  try {
+    if (WIN) process.getBuiltinModule("node:child_process").spawnSync("taskkill", ["/pid", String(pid), "/T", "/F"], { stdio: "ignore", windowsHide: true });
+    else process.kill(-pid, "SIGKILL");
+  } catch {}
+};
+const waitFor = async (file) => {
+  for (let i = 0; i < 100 && !fs.existsSync(file); i++) await new Promise((x) => setTimeout(x, 100));
+};
+
 test("cancel reports failure and records nothing when the agent cannot be stopped", async () => {
   const s = sandbox();
-  const r = s.run(["run", "cursor", "SCENARIO:slow"]);
+  // The kill "succeeds" but stops nothing (an ignored signal, a denied taskkill). On
+  // Windows the supervisor does the stopping, so it needs the hook from the start.
+  const hook = { SWITCHBOARD_TEST_KILL: "noop" };
+  const r = s.run(["run", "cursor", "SCENARIO:slow"], { env: WIN ? hook : {} });
   const id = jobId(r.stdout);
   const dir = path.join(s.home, ".switchboard", "jobs", id);
   const pidFile = path.join(s.root, "child.pid");
-  for (let i = 0; i < 100 && !fs.existsSync(pidFile); i++) await new Promise((x) => setTimeout(x, 100));
+  await waitFor(pidFile);
   const state = () => JSON.parse(fs.readFileSync(path.join(dir, "state.json"), "utf8"));
   const agentPid = state().agentPid;
-  // Elsewhere a live supervisor is asked with SIGTERM and stops the agent itself, so
-  // take the path where cancel kills processes: Windows always does, Unix once the supervisor is gone.
-  if (!WIN) {
-    process.kill(JSON.parse(fs.readFileSync(path.join(dir, "job.json"), "utf8")).supervisorPid, "SIGKILL");
-    await new Promise((x) => setTimeout(x, 300));
+  const childPid = Number(fs.readFileSync(pidFile, "utf8"));
+  try {
+    // Elsewhere a live supervisor is asked with SIGTERM and kills with the real
+    // killTree, so take the path where cancel kills: once the supervisor is gone.
+    if (!WIN) {
+      process.kill(JSON.parse(fs.readFileSync(path.join(dir, "job.json"), "utf8")).supervisorPid, "SIGKILL");
+      await new Promise((x) => setTimeout(x, 300));
+    }
+    const fail = s.run(["cancel", id], { env: WIN ? {} : hook });
+    assert.equal(fail.status, 1, fail.stdout + fail.stderr);
+    assert.match(fail.stderr, /could not stop agent .*not marked cancelled/);
+    assert.doesNotMatch(fail.stdout, /cancelled:|marked it cancelled/);
+    assert.notEqual(state().status, "cancelled", "nothing recorded while the agent still runs");
+    assert.ok(!fs.existsSync(path.join(dir, "cancel")), "the cancel marker is taken back");
+    assert.doesNotThrow(() => process.kill(agentPid, 0), "the agent really is still running");
+    if (!WIN) {
+      // A working cancel afterwards still stops everything.
+      const ok = s.run(["cancel", id]);
+      assert.equal(ok.status, 0, ok.stderr);
+      assert.match(s.run(["status", id]).stdout, /cancelled/);
+      await new Promise((x) => setTimeout(x, 500));
+      assert.throws(() => process.kill(childPid, 0), "the agent's children are gone");
+    }
+  } finally {
+    stopTree(agentPid);
+    try {
+      process.kill(childPid, "SIGKILL");
+    } catch {}
   }
-  // The kill "succeeds" but stops nothing (an ignored signal, a denied taskkill).
-  const fail = s.run(["cancel", id], { env: { SWITCHBOARD_TEST_KILL_NOOP: "1" } });
-  assert.equal(fail.status, 1, fail.stdout + fail.stderr);
-  assert.match(fail.stderr, /could not stop agent .*not marked cancelled/);
-  assert.doesNotMatch(fail.stdout, /Cancelling|marked it cancelled/);
-  assert.notEqual(state().status, "cancelled", "nothing recorded while the agent still runs");
-  assert.ok(!fs.existsSync(path.join(dir, "cancel")), "the cancel marker is taken back");
-  assert.doesNotThrow(() => process.kill(agentPid, 0), "the agent really is still running");
-  // A working cancel afterwards still stops everything.
-  const ok = s.run(["cancel", id]);
-  assert.equal(ok.status, 0, ok.stderr);
-  s.run(["wait", id, "--timeout", "20"]);
-  assert.match(s.run(["status", id]).stdout, /cancelled/);
-  await new Promise((x) => setTimeout(x, 500));
-  assert.throws(() => process.kill(Number(fs.readFileSync(pidFile, "utf8")), 0), "the agent's children are gone");
+});
+
+// Windows only: what `cancel` must confirm is not just the agent but what it started.
+// An ordinary child dies with the agent there, so these use a detached grandchild.
+test("cancel stops and confirms the processes the agent started, not only the agent", { skip: !WIN && "Windows path" }, async () => {
+  const s = sandbox();
+  // The kill reaches only the agent itself; its child has to be found and stopped by pid.
+  const r = s.run(["run", "cursor", "SCENARIO:orphan"], { env: { SWITCHBOARD_TEST_KILL: "root" } });
+  const id = jobId(r.stdout);
+  const pidFile = path.join(s.root, "child.pid");
+  await waitFor(pidFile);
+  const childPid = Number(fs.readFileSync(pidFile, "utf8"));
+  try {
+    const c = s.run(["cancel", id]);
+    assert.equal(c.status, 0, c.stdout + c.stderr);
+    assert.match(c.stdout, /cancelled: the agent and every process it started have exited/);
+    assert.match(s.run(["status", id]).stdout, /cancelled/);
+    assert.throws(() => process.kill(childPid, 0), "the agent's child was stopped too");
+  } finally {
+    stopTree(childPid);
+  }
+});
+
+test("cancel does not report success while a process the agent started survives", { skip: !WIN && "Windows path" }, async () => {
+  const s = sandbox();
+  // The agent dies, but nothing it started can be stopped.
+  const r = s.run(["run", "cursor", "SCENARIO:orphan"], { env: { SWITCHBOARD_TEST_KILL: "first" } });
+  const id = jobId(r.stdout);
+  const dir = path.join(s.home, ".switchboard", "jobs", id);
+  const pidFile = path.join(s.root, "child.pid");
+  await waitFor(pidFile);
+  const childPid = Number(fs.readFileSync(pidFile, "utf8"));
+  try {
+    const c = s.run(["cancel", id]);
+    assert.equal(c.status, 1, c.stdout + c.stderr);
+    assert.match(c.stderr, new RegExp(`still running \\(pid ${childPid}\\)`));
+    assert.doesNotMatch(c.stdout, /cancelled:/);
+    const st = JSON.parse(fs.readFileSync(path.join(dir, "state.json"), "utf8"));
+    assert.equal(st.status, "failed");
+    assert.equal(st.errorKind, "stop-incomplete");
+    assert.doesNotThrow(() => process.kill(childPid, 0), "the child really is still running");
+    assert.match(s.run(["result", id]).stdout, /stop-incomplete[\s\S]*Stop them yourself/);
+  } finally {
+    stopTree(childPid);
+  }
 });

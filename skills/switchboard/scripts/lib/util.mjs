@@ -213,13 +213,59 @@ export function run(bin, args, opts = {}) {
 // with (process.kill there ends a process at once anyway). Throws if nothing was stopped.
 export function killTree(pid, sig = "SIGTERM") {
   if (!pid) throw new Error("no pid");
-  // Tests only: a kill that reports success but stops nothing, the way an ignored
-  // signal or a denied taskkill looks to the caller.
-  if (process.env.SWITCHBOARD_TEST_KILL_NOOP) return;
+  // Tests only: simulate kills that do not fully work. "noop": reports success but
+  // stops nothing (an ignored signal, a denied taskkill). "root": stops the process
+  // but none of its children. "first": only the first kill in this process works,
+  // and only on its root (the agent dies, what it started cannot be stopped).
+  const fake = process.env.SWITCHBOARD_TEST_KILL;
+  if (fake === "noop" || (fake === "first" && killTree.used)) return;
+  if (fake === "root" || fake === "first") {
+    killTree.used = true;
+    return process.kill(pid, "SIGKILL");
+  }
   if (process.platform !== "win32") return process.kill(-pid, sig);
   const r = spawnSync("taskkill", ["/pid", String(pid), "/T", "/F"], { stdio: "ignore", windowsHide: true });
   if (r.status !== 0) throw new Error(`taskkill exited ${r.status}`);
 }
+
+// A process and everything it started, as pids, so a caller can check later that
+// all of them are gone. Windows only (elsewhere the process group stands for the
+// tree): there a child keeps its parent's pid after the parent exits, so the tree
+// can still be found once the root is dead. A pid counts as a descendant only if
+// it started after its parent, which rules out a reused parent pid. Returns [pid]
+// if the process table cannot be read.
+export function processTree(pid) {
+  if (!pid || process.platform !== "win32") return pid ? [pid] : [];
+  // By full path: PowerShell's folder is not always on PATH (the supervisor may run
+  // with a minimal one), and Windows only searches System32 itself on its own.
+  const powershell = path.join(process.env.SystemRoot || "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+  const r = spawnSync(
+    powershell,
+    ["-NoProfile", "-NonInteractive", "-Command", "Get-CimInstance Win32_Process | ForEach-Object { \"$($_.ProcessId) $($_.ParentProcessId) $($_.CreationDate.ToFileTimeUtc())\" }"],
+    { encoding: "utf8", windowsHide: true, timeout: 20000 },
+  );
+  if (r.status !== 0 || !r.stdout) return [pid];
+  const born = new Map();
+  const kids = new Map();
+  for (const line of r.stdout.split(/\r?\n/)) {
+    const [p, pp, t] = line.trim().split(" ").map(Number);
+    if (!p) continue;
+    born.set(p, t);
+    if (!kids.has(pp)) kids.set(pp, []);
+    kids.get(pp).push(p);
+  }
+  const out = [pid];
+  for (let i = 0; i < out.length; i++) {
+    const parent = out[i];
+    for (const k of kids.get(parent) || []) {
+      if (k === parent || out.includes(k)) continue;
+      if (born.has(parent) && born.get(k) < born.get(parent)) continue; // older than its "parent": pid was reused
+      out.push(k);
+    }
+  }
+  return out;
+}
+
 
 export function pidAlive(pid) {
   if (!pid) return false;
