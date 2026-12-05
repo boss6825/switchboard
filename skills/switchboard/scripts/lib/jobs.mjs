@@ -807,8 +807,18 @@ export async function cmdCancel(argv) {
       console.log(`${j.id} already ${j.state.status}`);
       continue;
     }
-    fs.writeFileSync(path.join(jobDir(j.id), "cancel"), new Date().toISOString());
+    const cancelFile = path.join(jobDir(j.id), "cancel");
+    fs.writeFileSync(cancelFile, new Date().toISOString());
     const pid = j.state.supervisorPid || j.supervisorPid;
+    const agentPid = j.state.agentPid;
+    // Nothing is reported as stopped, and no state is written, until the process
+    // is confirmed gone: a kill can fail (access denied, taskkill error) or be ignored.
+    const couldNotStop = (who, err) => {
+      // Take the marker back, or the supervisor would label a later normal exit "cancelled".
+      fs.rmSync(cancelFile, { force: true });
+      process.stderr.write(`${j.id}: could not stop ${who}${err ? ` (${err.message})` : ""}; the job is still running and was not marked cancelled. Try again, or stop pid ${agentPid || pid} yourself.\n`);
+      process.exitCode = 1;
+    };
     if (pidAlive(pid)) {
       if (!WIN) {
         process.kill(pid, "SIGTERM");
@@ -820,32 +830,55 @@ export async function cmdCancel(argv) {
       // instead; the supervisor sees it exit, finds the cancel file, and records
       // "cancelled" with the git changes as usual.
       if (agentAlive(j)) {
+        let err = null;
         try {
-          killTree(j.state.agentPid);
-          console.log(`Cancelling ${j.id} (stopped agent ${j.state.agentPid}; supervisor ${pid} records it).`);
-          continue;
-        } catch {}
+          killTree(agentPid);
+        } catch (e) {
+          err = e;
+        }
+        if (await gone([agentPid])) console.log(`Cancelling ${j.id} (stopped agent ${agentPid}; supervisor ${pid} records it).`);
+        else couldNotStop(`agent ${agentPid}`, err);
+        continue;
       }
       // The agent has not started (or is already gone): end the supervisor and record it here.
+      let err = null;
       try {
         killTree(pid);
-      } catch {}
+      } catch (e) {
+        err = e;
+      }
+      if (!(await gone([pid]))) {
+        couldNotStop(`supervisor ${pid}`, err);
+        continue;
+      }
     }
     // No supervisor: stop the agent's whole process tree ourselves.
+    let err = null;
     const group = (sig) => {
       try {
-        killTree(j.state.agentPid, sig);
-      } catch {}
+        killTree(agentPid, sig);
+      } catch (e) {
+        err = e;
+      }
     };
     if (agentAlive(j)) {
       group("SIGTERM");
-      for (let i = 0; i < 25 && agentAlive(j); i++) await new Promise((r) => setTimeout(r, 200));
-      if (agentAlive(j)) group("SIGKILL");
+      if (!(await gone([agentPid]))) group("SIGKILL");
+      if (!(await gone([agentPid]))) {
+        couldNotStop(`agent ${agentPid}`, err);
+        continue;
+      }
     }
     const st = readJSON(path.join(jobDir(j.id), "state.json"), {});
     writeJSON(path.join(jobDir(j.id), "state.json"), { ...st, status: "cancelled", endedAt: Date.now(), error: "cancelled after its supervisor was gone" });
     console.log(`${j.id}: supervisor was gone; stopped the agent and marked it cancelled.`);
   }
+}
+
+// Wait up to `ms` for every pid to exit. True when none is left running.
+async function gone(pids, ms = 5000) {
+  for (let t = 0; t < ms && pids.some(pidAlive); t += 200) await new Promise((r) => setTimeout(r, 200));
+  return !pids.some(pidAlive);
 }
 
 export function cmdResume(argv) {

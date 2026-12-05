@@ -358,3 +358,35 @@ test("wait and tail -f stop cleanly when the job is removed while they run", asy
   assert.equal(t.code, 0, t.out);
   assert.match(t.out, /was removed/);
 });
+
+test("cancel reports failure and records nothing when the agent cannot be stopped", async () => {
+  const s = sandbox();
+  const r = s.run(["run", "cursor", "SCENARIO:slow"]);
+  const id = jobId(r.stdout);
+  const dir = path.join(s.home, ".switchboard", "jobs", id);
+  const pidFile = path.join(s.root, "child.pid");
+  for (let i = 0; i < 100 && !fs.existsSync(pidFile); i++) await new Promise((x) => setTimeout(x, 100));
+  const state = () => JSON.parse(fs.readFileSync(path.join(dir, "state.json"), "utf8"));
+  const agentPid = state().agentPid;
+  // Elsewhere a live supervisor is asked with SIGTERM and stops the agent itself, so
+  // take the path where cancel kills processes: Windows always does, Unix once the supervisor is gone.
+  if (!WIN) {
+    process.kill(JSON.parse(fs.readFileSync(path.join(dir, "job.json"), "utf8")).supervisorPid, "SIGKILL");
+    await new Promise((x) => setTimeout(x, 300));
+  }
+  // The kill "succeeds" but stops nothing (an ignored signal, a denied taskkill).
+  const fail = s.run(["cancel", id], { env: { SWITCHBOARD_TEST_KILL_NOOP: "1" } });
+  assert.equal(fail.status, 1, fail.stdout + fail.stderr);
+  assert.match(fail.stderr, /could not stop agent .*not marked cancelled/);
+  assert.doesNotMatch(fail.stdout, /Cancelling|marked it cancelled/);
+  assert.notEqual(state().status, "cancelled", "nothing recorded while the agent still runs");
+  assert.ok(!fs.existsSync(path.join(dir, "cancel")), "the cancel marker is taken back");
+  assert.doesNotThrow(() => process.kill(agentPid, 0), "the agent really is still running");
+  // A working cancel afterwards still stops everything.
+  const ok = s.run(["cancel", id]);
+  assert.equal(ok.status, 0, ok.stderr);
+  s.run(["wait", id, "--timeout", "20"]);
+  assert.match(s.run(["status", id]).stdout, /cancelled/);
+  await new Promise((x) => setTimeout(x, 500));
+  assert.throws(() => process.kill(Number(fs.readFileSync(pidFile, "utf8")), 0), "the agent's children are gone");
+});

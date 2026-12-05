@@ -213,6 +213,9 @@ export function run(bin, args, opts = {}) {
 // with (process.kill there ends a process at once anyway). Throws if nothing was stopped.
 export function killTree(pid, sig = "SIGTERM") {
   if (!pid) throw new Error("no pid");
+  // Tests only: a kill that reports success but stops nothing, the way an ignored
+  // signal or a denied taskkill looks to the caller.
+  if (process.env.SWITCHBOARD_TEST_KILL_NOOP) return;
   if (process.platform !== "win32") return process.kill(-pid, sig);
   const r = spawnSync("taskkill", ["/pid", String(pid), "/T", "/F"], { stdio: "ignore", windowsHide: true });
   if (r.status !== 0) throw new Error(`taskkill exited ${r.status}`);
