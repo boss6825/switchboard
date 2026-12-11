@@ -17,8 +17,8 @@ export const site = {
 export type NavLink = { label: string; href: string; external?: boolean };
 
 export const navLinks: NavLink[] = [
-  { label: "Wrapped", href: "/#wrapped" },
   { label: "What is it", href: "/#what" },
+  { label: "Wrapped", href: "/#wrapped" },
   { label: "Stats", href: "/stats" },
   { label: "GitHub", href: REPO_URL, external: true },
 ];
@@ -26,13 +26,13 @@ export const navLinks: NavLink[] = [
 export const hero = {
   // rendered as: Pool your AI coding subscriptions. <br> <em>Never</em> run out of tokens.
   headline: {
-    before: "Pool your AI coding subscriptions.",
+    before: "Make your coding agents",
     middle: "",
-    emphasis: "Never",
-    after: "run out of tokens.",
+    emphasis: "talk",
+    after: "to each other.",
   },
   subtitle:
-    "When Claude Code hits its limit, Codex or Cursor picks up where it stopped. Your agents can also give each other work.",
+    "Your Claude Code can give commands to Codex or Cursor. When Claude Code hits its limit, Codex or Cursor picks up where it stopped.",
   signIn: "Get your Wrapped",
   whatIs: "What is Switchboard?",
   meta: "Free and open source · macOS and Linux",
@@ -48,9 +48,9 @@ export const copyMessages = {
 };
 
 export const wrapped = {
-  eyebrow: "Switchboard Wrapped",
+  eyebrow: "Your code Wrapped",
   // rendered with "wrapped" in the serif italic
-  statement: { before: "Your year with coding agents,", emphasis: "wrapped." },
+  statement: { before: "Every detail about what you coded this year,", emphasis: "wrapped." },
   lead: "Sign up, run one command, and get cards you can share about how you used Claude Code, Codex, Cursor, OpenCode and Antigravity this year: your hours, your longest session, what broke, and the agent you used most.",
   cta: "Get your Wrapped",
   panelLead: "It runs on your computer. Nothing from your chats is sent to us. Three steps:",
@@ -111,8 +111,8 @@ export const footer = {
     {
       heading: "Product",
       links: [
-        { label: "Wrapped", href: "/#wrapped" },
         { label: "What is it", href: "/#what" },
+        { label: "Wrapped", href: "/#wrapped" },
         { label: "Dashboard", href: "/dashboard" },
         { label: "Stats", href: "/stats" },
         { label: "How to use", href: `${REPO_URL}#use`, external: true },
@@ -139,5 +139,12 @@ export const footer = {
       ],
     },
   ] satisfies { heading: string; links: NavLink[] }[],
-  bottom: ["Free and open source under AGPL-3.0.", "Product names and logos belong to their owners."],
+  bottom: ["Free and open source under AGPL-3.0."],
+  madeBy: {
+    name: "Solanki",
+    links: [
+      { label: "GitHub", href: "https://github.com/boss6825" },
+      { label: "LinkedIn", href: "https://www.linkedin.com/in/arpit-solanki-b6033a298/" },
+    ],
+  },
 };

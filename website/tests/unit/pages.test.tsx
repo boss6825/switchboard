@@ -27,13 +27,13 @@ vi.mock("next/navigation", () => ({
 beforeEach(() => auth.forget());
 
 describe("landing page sections", () => {
-  it("hero: one h1 with the serif 'Never', the subtitle and both buttons", async () => {
+  it("hero: one h1 with the serif 'talk', the subtitle and both buttons", async () => {
     stubMatchMedia((q) => q === "all" || q.includes("reduced-motion"));
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
     render(<Hero />);
     const h1 = screen.getByRole("heading", { level: 1 });
-    expect(h1).toHaveTextContent("Pool your AI coding subscriptions. Never run out of tokens.");
-    expect(h1.querySelector("em")).toHaveTextContent("Never");
+    expect(h1).toHaveTextContent("Make your coding agents talk to each other.");
+    expect(h1.querySelector("em")).toHaveTextContent("talk");
     expect(screen.getByText(hero.subtitle)).toBeInTheDocument();
     expect(screen.getByAltText(hero.mascotAlt)).toBeInTheDocument();
     expect(await screen.findByRole("link", { name: hero.signIn })).toHaveAttribute(

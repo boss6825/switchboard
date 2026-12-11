@@ -10,8 +10,8 @@ export default function LandingPage() {
     <>
       <SignInReturn />
       <Hero />
-      <Wrapped />
       <About />
+      <Wrapped />
     </>
   );
 }

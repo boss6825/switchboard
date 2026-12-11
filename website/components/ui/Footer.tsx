@@ -34,6 +34,17 @@ export function Footer() {
         {footer.bottom.map((line) => (
           <span key={line}>{line}</span>
         ))}
+        <span>
+          Made by {footer.madeBy.name} ·{" "}
+          {footer.madeBy.links.map((link, i) => (
+            <span key={link.label}>
+              {i > 0 && " · "}
+              <a href={link.href} target="_blank" rel="noopener noreferrer">
+                {link.label}
+              </a>
+            </span>
+          ))}
+        </span>
       </div>
     </footer>
   );

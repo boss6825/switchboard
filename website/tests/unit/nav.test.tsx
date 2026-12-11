@@ -38,7 +38,7 @@ describe("mobile menu", () => {
   it("closes with Esc and puts focus back on the button", async () => {
     const { user, button } = setup();
     await user.click(button);
-    expect(screen.getByRole("link", { name: "Wrapped" })).toHaveFocus();
+    expect(screen.getByRole("link", { name: "What is it" })).toHaveFocus();
     await user.keyboard("{Escape}");
     expect(button).toHaveAttribute("aria-expanded", "false");
     expect(button).toHaveFocus();

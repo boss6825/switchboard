@@ -42,7 +42,9 @@
 }
 
 .sub {
-  margin-top: clamp(12px, 2.4vh, 22px);
+  max-width: min(620px, 70vw);
+  margin: clamp(12px, 2.4vh, 22px) auto 0;
+  text-wrap: balance;
   font-size: clamp(15px, 1.15vw, 17px);
   line-height: 1.6;
   letter-spacing: -0.005em;
