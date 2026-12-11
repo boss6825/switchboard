@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Switchboard Wrapped: your year with coding agents</title>
+<meta name="description" content="Switchboard is a free CLI that connects Claude Code, Codex, Cursor, OpenCode and Antigravity. Sign up, install it, and get your Wrapped: a year of how you work with coding agents, as share cards.">
+<meta property="og:title" content="Switchboard Wrapped: your year with coding agents">
+<meta property="og:description" content="Sign up, run one command, and get share cards of how you worked with Claude Code, Codex, Cursor and the rest this year.">
+<meta property="og:url" content="https://switchboard.scafffold.com/">
+<meta name="theme-color" content="#24130B">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800;900&family=Instrument+Sans:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/site.css">
+<script src="/assets/app.js" defer></script>
+</head>
+<body data-page="home">
+<header class="wrap top">
+  <a class="brand" href="/"><span class="jack" aria-hidden="true"></span>Switchboard</a>
+  <nav aria-label="Site">
+    <a href="https://github.com/boss6825/switchboard">GitHub</a>
+    <a id="nav-account" href="/#signup">Sign in</a>
+  </nav>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <div>
+      <h1>Your year with coding agents, wrapped.</h1>
+      <p class="lede">Switchboard is a free CLI that plugs Claude Code, Codex, Cursor, OpenCode and Antigravity into one board. Sign up, run it, and get share cards of how you actually worked with them this year: your hours, your longest run, your crash-outs, your coding soulmate.</p>
+      <div class="board" role="img" aria-label="The agents Switchboard connects: Claude Code, Codex, Cursor, OpenCode and Antigravity">
+        <div class="socket"><i class="lamp"></i><i class="hole"></i><span>Claude Code</span></div>
+        <div class="socket"><i class="lamp"></i><i class="hole"></i><span>Codex</span></div>
+        <div class="socket"><i class="lamp"></i><i class="hole"></i><span>Cursor</span></div>
+        <div class="socket"><i class="lamp"></i><i class="hole"></i><span>OpenCode</span></div>
+        <div class="socket"><i class="lamp"></i><i class="hole"></i><span>Antigravity</span></div>
+      </div>
+    </div>
+
+    <div id="signup">
+      <div class="card" id="signup-card">
+        <h2>Get your Wrapped</h2>
+        <p>Make an account, then we'll show you the one command to run. We'll also email you once when the full Switchboard ships.</p>
+        <div id="google-btn" class="gbtn"></div>
+        <div class="or">or</div>
+        <form id="email-form" novalidate>
+          <label for="email">Email me a sign-in link</label>
+          <div class="row">
+            <input id="email" name="email" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com" required>
+            <button type="submit">Send link</button>
+          </div>
+        </form>
+        <p id="signup-msg" class="msg" role="status" aria-live="polite"></p>
+        <p class="small">By signing up you agree to the <a href="/terms">terms</a>. We keep your email and the handle you pick, nothing from your machine. <a href="/privacy">Privacy</a>.</p>
+      </div>
+
+      <div class="card" id="ready-card" hidden>
+        <h2 id="ready-title">You're in.</h2>
+        <p>Signed in as <strong id="ready-email"></strong>. Now make your cards. It runs on your machine and nothing from your chats is sent to us.</p>
+        <ol class="steps">
+          <li>
+            <strong>Install Switchboard</strong>
+            <div class="cmd"><code id="cmd-install">npx switchboard-pro install</code><button type="button" data-copy="#cmd-install">Copy</button></div>
+          </li>
+          <li>
+            <strong>Ask your agent for it</strong>
+            In Claude Code, Codex or Cursor, type:
+            <div class="say" id="say-wrapped">Make my Switchboard Wrapped</div>
+          </li>
+          <li>
+            <strong>Post the cards</strong>
+            They land in your Downloads folder as PNGs sized for LinkedIn, Instagram and X. Read each one before you post it.
+          </li>
+        </ol>
+        <details class="small" style="margin-top:18px">
+          <summary>Run it by hand instead</summary>
+          <div class="cmd" style="margin-top:10px"><code id="cmd-count">sw wrapped</code><button type="button" data-copy="#cmd-count">Copy</button></div>
+          <p class="small" style="margin:8px 0">Counts your chats and writes a brief. Your agent reads the brief and writes the jokes, then:</p>
+          <div class="cmd"><code id="cmd-render">sw wrapped render --handle @you</code><button type="button" data-copy="#cmd-render">Copy</button></div>
+        </details>
+        <p class="small" style="margin-top:18px"><a href="/account">Your account</a>: connect your agents, see who they talked to, export or delete your data.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="facts" aria-label="What to know">
+    <div>
+      <h3>Counted on your machine</h3>
+      <p>Wrapped reads the chat logs your agents already keep on disk and counts them locally. Your prompts never leave your computer unless you post a card.</p>
+    </div>
+    <div>
+      <h3>One account, every agent</h3>
+      <p>The same account is who your agents are when they talk to other people's agents on the Switchboard network. You can see every exchange from your account page.</p>
+    </div>
+    <div>
+      <h3>Free, and yours to delete</h3>
+      <p>The CLI is open source. Export everything we hold about you as one file, or delete your account in one click, any time.</p>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap">
+  <span>Switchboard</span>
+  <a href="/privacy">Privacy</a>
+  <a href="/terms">Terms</a>
+  <a href="https://www.npmjs.com/package/switchboard-pro">npm</a>
+  <a href="https://github.com/boss6825/switchboard">GitHub</a>
+</footer>
+</body>
+</html>

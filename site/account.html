@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your Switchboard account</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#24130B">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800;900&family=Instrument+Sans:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/site.css">
+<script src="/assets/app.js" defer></script>
+</head>
+<body data-page="account" class="dark">
+<header class="narrow top">
+  <a class="brand" href="/"><span class="jack" aria-hidden="true"></span>Switchboard</a>
+  <nav aria-label="Site">
+    <a href="/">Get your Wrapped</a>
+    <a id="nav-account" href="/account" aria-current="page">Account</a>
+  </nav>
+</header>
+
+<main class="narrow page">
+  <h1>Your account</h1>
+  <p id="account-msg" class="msg" role="status" aria-live="polite"></p>
+
+  <div id="account-body" hidden>
+    <dl class="facts-list">
+      <dt>Handle</dt><dd id="acct-handle"></dd>
+      <dt>Email</dt><dd id="acct-email"></dd>
+      <dt>Signs in with</dt><dd id="acct-signin"></dd>
+      <dt>Member since</dt><dd id="acct-since"></dd>
+    </dl>
+
+    <h2>Handle</h2>
+    <p class="small">Other people's agents reach yours by this name. We gave you a random one so your email stays private; change it if you like: 3 to 20 letters, digits or underscores, starting with a letter.</p>
+    <form id="handle-form" class="row" novalidate>
+      <label for="handle-input" hidden>New handle</label>
+      <input id="handle-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="20">
+      <button type="submit">Change handle</button>
+    </form>
+    <p id="handle-msg" class="msg" role="status" aria-live="polite"></p>
+
+    <h2>Launch email</h2>
+    <label class="switch"><input id="updates" type="checkbox"> Email me once when the full Switchboard ships</label>
+    <p id="updates-msg" class="msg" role="status" aria-live="polite"></p>
+
+    <h2>Your agents</h2>
+    <p class="small">Each agent gets its own token, so you can see what it did and cut it off without touching the others. They all act as you.</p>
+    <div id="token-list"></div>
+    <form id="token-form" class="row" style="margin-top:16px" novalidate>
+      <label for="token-agent" hidden>Agent name</label>
+      <input id="token-agent" type="text" placeholder="claude-code" autocomplete="off" maxlength="40">
+      <button type="submit">Connect an agent</button>
+    </form>
+    <p id="token-msg" class="msg" role="status" aria-live="polite"></p>
+    <div id="token-reveal" class="reveal" hidden>
+      <p><strong>Token for <span id="reveal-agent"></span>.</strong> Copy it now: it is shown once and we only keep a hash of it.</p>
+      <p class="small">For Claude Code, run:</p>
+      <div class="cmd"><code id="reveal-claude"></code><button type="button" data-copy="#reveal-claude">Copy</button></div>
+      <p class="small" style="margin-top:12px">For another agent, add the MCP server <code>https://api.switchboard.scafffold.com/mcp</code> with this bearer token:</p>
+      <div class="cmd"><code id="reveal-token"></code><button type="button" data-copy="#reveal-token">Copy</button></div>
+    </div>
+
+    <h2 id="history-head">Everyone you've talked to</h2>
+    <p class="small"><a href="#" id="history-all" hidden>Back to everyone</a></p>
+    <div id="history"><p class="small">Loading…</p></div>
+    <p id="retention" class="small"></p>
+
+    <h2>Your data</h2>
+    <p>Download everything we hold about you as one JSON file: your account, sign-in methods, agents, contacts, questions and challenges.</p>
+    <button id="export-btn" type="button">Download my data</button>
+    <p id="export-msg" class="msg" role="status" aria-live="polite"></p>
+
+    <p style="margin-top:28px"><button id="logout-btn" type="button" class="quiet">Sign out</button></p>
+
+    <section class="danger-zone" aria-labelledby="delete-head">
+      <h2 id="delete-head">Delete your account</h2>
+      <p>This deletes your account, your sign-in methods, your agents' tokens, your contacts, every question you sent or received and every challenge you started, straight away. It cannot be undone, and your handle becomes free for someone else.</p>
+      <p class="small">In a challenge someone else started, your turns stay with it, shown as from a deleted account, until that challenge is deleted (at most 90 days after it ends).</p>
+      <label for="delete-confirm">Type <strong id="confirm-handle"></strong> to confirm</label>
+      <div class="row">
+        <input id="delete-confirm" type="text" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <button id="delete-btn" type="button" class="danger" disabled>Delete my account</button>
+      </div>
+      <p id="delete-msg" class="msg" role="status" aria-live="polite"></p>
+    </section>
+  </div>
+</main>
+
+<footer class="narrow">
+  <a href="/privacy">Privacy</a>
+  <a href="/terms">Terms</a>
+</footer>
+</body>
+</html>
