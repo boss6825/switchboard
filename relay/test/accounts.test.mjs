@@ -107,38 +107,46 @@ test("Google tokens that are forged, expired, for another app or unverified are 
   assert.equal(unverified.json.error.code, "email_unverified");
 });
 
-test("Google redirect mode: a form from accounts.google.com signs in and goes back to the site; others are refused", async (t) => {
+test("Google redirect mode: signs in only when the ID token carries this browser's nonce", async (t) => {
   const { r, g } = await site();
   t.after(() => r.close());
-  const post = (credential, origin = "https://accounts.google.com") =>
+  const NONCE = "n0nce-abcdefghijklmnop";
+  const post = (credential, { origin = "null", nonce = NONCE } = {}) =>
     r.call("POST", "/auth/google", {
       raw: true,
       body: new URLSearchParams({ credential, g_csrf_token: "x" }).toString(),
-      headers: { "content-type": "application/x-www-form-urlencoded", origin },
+      headers: { "content-type": "application/x-www-form-urlencoded", origin, ...(nonce ? { cookie: `sb_gnonce=${nonce}` } : {}) },
     });
+  const token = (claims = {}) => g.sign({ sub: "g-redirect", email: "red@example.com", nonce: NONCE, ...claims });
+  const sessionOf = (res) => (res.headers.getSetCookie?.() || [res.headers.get("set-cookie") || ""]).map((c) => /^sb_session=([^;]+)/.exec(c)?.[1]).find(Boolean);
 
-  const first = await post(g.sign({ sub: "g-redirect", email: "red@example.com" }));
+  const first = await post(token());
   assert.equal(first.status, 303, first.text);
   assert.equal(first.headers.get("location"), `${SITE}/?new=1`);
-  const cookie = /^sb_session=([^;]+)/.exec(first.headers.get("set-cookie") || "")?.[1];
+  const cookie = sessionOf(first);
   assert.ok(cookie, "a session cookie is set");
+  assert.match(first.headers.get("set-cookie"), /sb_gnonce=; Path=\/auth\/google; Max-Age=0; Domain=switchboard\.example\.test/, "the nonce is cleared");
   const me = await r.call("GET", "/v1/account", { headers: { cookie: `sb_session=${cookie}`, origin: SITE } });
   assert.equal(me.status, 200, me.text);
   assert.equal(me.json.account.email, "red@example.com");
 
-  const again = await post(g.sign({ sub: "g-redirect", email: "red@example.com" }));
+  const again = await post(token(), { origin: "https://accounts.google.com" });
   assert.equal(again.headers.get("location"), `${SITE}/`);
+  assert.ok(sessionOf(again));
 
-  // Posted by some other page: no sign-in, even with a valid token (login CSRF).
-  for (const origin of ["https://evil.example", SITE]) {
-    const res = await post(g.sign({ sub: "g-redirect", email: "red@example.com" }), origin);
+  // A valid token without this browser's nonce (login CSRF), or posted by another site: refused.
+  const refused = [
+    [await post(token(), { nonce: null }), "nonce"],
+    [await post(token({ nonce: "someone-elses-nonce-123" })), "nonce"],
+    [await post(token({ nonce: undefined })), "nonce"],
+    [await post(token(), { origin: "https://evil.example" }), "origin"],
+    [await post(token({ aud: "someone-else" })), null],
+  ];
+  for (const [res, code] of refused) {
     assert.equal(res.status, 303);
-    assert.equal(res.headers.get("location"), `${SITE}/?signin_error=origin`);
-    assert.equal(res.headers.get("set-cookie"), null);
+    assert.match(res.headers.get("location"), code ? new RegExp(`^${SITE}/\\?signin_error=${code}$`) : new RegExp(`^${SITE}/\\?signin_error=[a-z_]+$`));
+    assert.equal(sessionOf(res), undefined, "no session");
   }
-  const forged = await post(g.sign({ sub: "g-redirect", email: "red@example.com", aud: "someone-else" }));
-  assert.match(forged.headers.get("location"), new RegExp(`^${SITE}/\\?signin_error=[a-z_]+$`));
-  assert.equal(forged.headers.get("set-cookie"), null);
 });
 
 test("an emailed link signs in once, and lands on the same person as Google with that email", async (t) => {

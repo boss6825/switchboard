@@ -25,6 +25,14 @@ export const SESSION_COOKIE = "sb_session";
 const SESSION_DAYS = 30;
 const LINK_MINUTES = 15;
 const GOOGLE_ORIGIN = "https://accounts.google.com";
+const NONCE_COOKIE = "sb_gnonce";
+
+function sameSecret(a, b) {
+  if (typeof a !== "string" || typeof b !== "string") return false;
+  const x = Buffer.from(a);
+  const y = Buffer.from(b);
+  return x.length === y.length && crypto.timingSafeEqual(x, y);
+}
 
 const EMAIL_RE = /^[^\s@<>()[\]\\,;:"]{1,64}@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/;
 
@@ -261,10 +269,11 @@ export function createAccounts({ db, cfg, core, limiter, google, mailer }) {
 
   // ---------------------------------------------------------------- routes
 
-  async function signInWithGoogle(ctx, credential, req) {
+  async function signInWithGoogle(ctx, credential, req, { nonce } = {}) {
     limit(`login:${ctx.ip}`, cfg.limits.loginsPerHour, HOUR, "sign-ins from this address");
     if (!credential || typeof credential !== "string" || credential.length > 8192) throw badRequest("credential is required (the ID token from Google)");
     const claims = await google.verify(credential);
+    if (nonce !== undefined && !sameSecret(claims.nonce, nonce)) throw new ApiError(401, "nonce", "this sign-in was not started from this browser; try again");
     if (claims.email_verified !== true && claims.email_verified !== "true") throw new ApiError(401, "email_unverified", "Google has not verified this account's email address");
     const email = normEmail(claims.email);
     const { personId, created } = await findOrCreate({ provider: "google", subject: String(claims.sub), email, name: claims.name });
@@ -278,23 +287,37 @@ export function createAccounts({ db, cfg, core, limiter, google, mailer }) {
     return { status: 200, body: { account: await account(personId), created }, headers: { "set-cookie": cookie } };
   }
 
-  // Redirect mode: Google's own page posts the ID token here as a form, then we send the
+  // Redirect mode: Google's page posts the ID token here as a form, and we send the
   // browser back to the site. Works where popups and FedCM do not (in-app browsers).
-  // Only a form posted from accounts.google.com is accepted, so another site cannot
-  // sign a visitor in to someone else's account (login CSRF).
+  //
+  // Login CSRF guard: before sending the browser to Google, the site sets a random
+  // nonce in a cookie scoped to its own host and its subdomains (so this API receives
+  // it) and asks Google to put the same nonce in the ID token. A token posted from
+  // any other page lacks the visitor's nonce. The Origin header cannot do this job:
+  // Google's form arrives with Origin "null", which any page can produce.
   async function googleRedirect(ctx, form, req) {
-    const back = (q) => ({ status: 303, headers: { location: `${cfg.siteUrl}/${q}` } });
     if (!cfg.siteUrl) throw new ApiError(503, "not_configured", "Google sign-in needs SITE_URL");
-    if (req.headers.origin !== GOOGLE_ORIGIN) return back("?signin_error=origin");
+    const clear = nonceCookie("", 0);
+    const back = (q, cookies = []) => ({ status: 303, headers: { location: `${cfg.siteUrl}/${q}`, "set-cookie": [clear, ...cookies] } });
+    const origin = req.headers.origin;
+    if (origin && origin !== "null" && origin !== GOOGLE_ORIGIN) return back("?signin_error=origin");
+    const nonce = readCookies(req.headers.cookie)[NONCE_COOKIE];
+    if (!nonce || !/^[A-Za-z0-9_-]{16,128}$/.test(nonce)) return back("?signin_error=nonce");
     try {
-      const { created, cookie } = await signInWithGoogle(ctx, form.credential, req);
-      const r = back(created ? "?new=1" : "");
-      r.headers["set-cookie"] = cookie;
-      return r;
+      const { created, cookie } = await signInWithGoogle(ctx, form.credential, req, { nonce });
+      return back(created ? "?new=1" : "", [cookie]);
     } catch (e) {
       if (!(e instanceof ApiError)) throw e;
       return back(`?signin_error=${encodeURIComponent(e.code)}`);
     }
+  }
+
+  // Clears the site's nonce cookie. It was set on the site's host with Domain=<site host>,
+  // so it is cleared with the same Domain (allowed: the site host is a parent of this one).
+  function nonceCookie(value, maxAgeSec) {
+    const host = cfg.siteUrl ? new URL(cfg.siteUrl).hostname : "";
+    const domain = host && host !== "localhost" && !/^[\d.]+$/.test(host) ? `; Domain=${host}` : "";
+    return `${NONCE_COOKIE}=${value}; Path=/auth/google; Max-Age=${maxAgeSec}${domain}; SameSite=None${secure() ? "; Secure" : ""}`;
   }
 
   async function emailStart(ctx, { email } = {}) {

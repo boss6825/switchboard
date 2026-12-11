@@ -109,6 +109,17 @@ function loadGoogle() {
   return gisLoading;
 }
 
+// A random nonce, kept in a cookie that this host's subdomains (the API) receive and
+// sent to Google, which puts it in the ID token. The API signs in only when the two
+// match, so a token posted from some other page cannot sign this browser in.
+function googleNonce() {
+  const bytes = crypto.getRandomValues(new Uint8Array(24));
+  const nonce = btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const domain = LOCAL ? "" : `; Domain=${location.hostname}`;
+  document.cookie = `sb_gnonce=${nonce}; Path=/auth/google; Max-Age=900${domain}; SameSite=None; Secure`;
+  return nonce;
+}
+
 async function setupGoogle(container, msg) {
   let cfg;
   try {
@@ -135,6 +146,7 @@ async function setupGoogle(container, msg) {
     client_id: cfg.google_client_id,
     ux_mode: "redirect",
     login_uri: `${API}/auth/google`,
+    nonce: googleNonce(),
   });
   const width = Math.min(container.clientWidth || 360, 400);
   google.accounts.id.renderButton(container, { type: "standard", theme: "filled_black", size: "large", text: "continue_with", shape: "pill", width });
@@ -164,6 +176,7 @@ const SIGNIN_ERRORS = {
   email_unverified: "Google hasn't verified that account's email address. Use the email link instead.",
   rate_limited: "Too many sign-ins from your network. Try again in an hour, or use the email link.",
   origin: "That sign-in didn't come from Google. Try the Google button again.",
+  nonce: "That sign-in started in another tab or took too long. Try the Google button again.",
   other: "Google sign-in didn't work. Try again, or use the email link.",
 };
 
