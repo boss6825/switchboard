@@ -202,6 +202,14 @@ export function createApp({ core, accounts, cfg, db, limiter, version }) {
     { method: "POST" },
   );
 
+  // Google sign-in, redirect mode: a form post from accounts.google.com, answered with a
+  // redirect back to the site. Not under /v1 because those refuse foreign origins.
+  page(
+    "/auth/google",
+    async ({ req, ctx }) => accounts.googleRedirect(ctx, await readForm(req, 16384), req),
+    { method: "POST" },
+  );
+
   // ---------------------------------------------------------------- dispatch
 
   const decode = (s) => {

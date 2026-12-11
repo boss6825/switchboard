@@ -107,6 +107,40 @@ test("Google tokens that are forged, expired, for another app or unverified are 
   assert.equal(unverified.json.error.code, "email_unverified");
 });
 
+test("Google redirect mode: a form from accounts.google.com signs in and goes back to the site; others are refused", async (t) => {
+  const { r, g } = await site();
+  t.after(() => r.close());
+  const post = (credential, origin = "https://accounts.google.com") =>
+    r.call("POST", "/auth/google", {
+      raw: true,
+      body: new URLSearchParams({ credential, g_csrf_token: "x" }).toString(),
+      headers: { "content-type": "application/x-www-form-urlencoded", origin },
+    });
+
+  const first = await post(g.sign({ sub: "g-redirect", email: "red@example.com" }));
+  assert.equal(first.status, 303, first.text);
+  assert.equal(first.headers.get("location"), `${SITE}/?new=1`);
+  const cookie = /^sb_session=([^;]+)/.exec(first.headers.get("set-cookie") || "")?.[1];
+  assert.ok(cookie, "a session cookie is set");
+  const me = await r.call("GET", "/v1/account", { headers: { cookie: `sb_session=${cookie}`, origin: SITE } });
+  assert.equal(me.status, 200, me.text);
+  assert.equal(me.json.account.email, "red@example.com");
+
+  const again = await post(g.sign({ sub: "g-redirect", email: "red@example.com" }));
+  assert.equal(again.headers.get("location"), `${SITE}/`);
+
+  // Posted by some other page: no sign-in, even with a valid token (login CSRF).
+  for (const origin of ["https://evil.example", SITE]) {
+    const res = await post(g.sign({ sub: "g-redirect", email: "red@example.com" }), origin);
+    assert.equal(res.status, 303);
+    assert.equal(res.headers.get("location"), `${SITE}/?signin_error=origin`);
+    assert.equal(res.headers.get("set-cookie"), null);
+  }
+  const forged = await post(g.sign({ sub: "g-redirect", email: "red@example.com", aud: "someone-else" }));
+  assert.match(forged.headers.get("location"), new RegExp(`^${SITE}/\\?signin_error=[a-z_]+$`));
+  assert.equal(forged.headers.get("set-cookie"), null);
+});
+
 test("an emailed link signs in once, and lands on the same person as Google with that email", async (t) => {
   const { r, g, mail, browser } = await site();
   t.after(() => r.close());

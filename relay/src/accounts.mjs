@@ -24,6 +24,7 @@ const DAY = 24 * HOUR;
 export const SESSION_COOKIE = "sb_session";
 const SESSION_DAYS = 30;
 const LINK_MINUTES = 15;
+const GOOGLE_ORIGIN = "https://accounts.google.com";
 
 const EMAIL_RE = /^[^\s@<>()[\]\\,;:"]{1,64}@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/;
 
@@ -260,15 +261,40 @@ export function createAccounts({ db, cfg, core, limiter, google, mailer }) {
 
   // ---------------------------------------------------------------- routes
 
-  async function googleSignIn(ctx, { credential } = {}, req) {
+  async function signInWithGoogle(ctx, credential, req) {
     limit(`login:${ctx.ip}`, cfg.limits.loginsPerHour, HOUR, "sign-ins from this address");
-    if (!credential || typeof credential !== "string") throw badRequest("credential is required (the ID token from Google)");
+    if (!credential || typeof credential !== "string" || credential.length > 8192) throw badRequest("credential is required (the ID token from Google)");
     const claims = await google.verify(credential);
     if (claims.email_verified !== true && claims.email_verified !== "true") throw new ApiError(401, "email_unverified", "Google has not verified this account's email address");
     const email = normEmail(claims.email);
     const { personId, created } = await findOrCreate({ provider: "google", subject: String(claims.sub), email, name: claims.name });
     const cookie = await startSession(personId, "google", req);
+    return { personId, created, cookie };
+  }
+
+  // The site's Google button, popup mode: the page posts the ID token as JSON.
+  async function googleSignIn(ctx, { credential } = {}, req) {
+    const { personId, created, cookie } = await signInWithGoogle(ctx, credential, req);
     return { status: 200, body: { account: await account(personId), created }, headers: { "set-cookie": cookie } };
+  }
+
+  // Redirect mode: Google's own page posts the ID token here as a form, then we send the
+  // browser back to the site. Works where popups and FedCM do not (in-app browsers).
+  // Only a form posted from accounts.google.com is accepted, so another site cannot
+  // sign a visitor in to someone else's account (login CSRF).
+  async function googleRedirect(ctx, form, req) {
+    const back = (q) => ({ status: 303, headers: { location: `${cfg.siteUrl}/${q}` } });
+    if (!cfg.siteUrl) throw new ApiError(503, "not_configured", "Google sign-in needs SITE_URL");
+    if (req.headers.origin !== GOOGLE_ORIGIN) return back("?signin_error=origin");
+    try {
+      const { created, cookie } = await signInWithGoogle(ctx, form.credential, req);
+      const r = back(created ? "?new=1" : "");
+      r.headers["set-cookie"] = cookie;
+      return r;
+    } catch (e) {
+      if (!(e instanceof ApiError)) throw e;
+      return back(`?signin_error=${encodeURIComponent(e.code)}`);
+    }
   }
 
   async function emailStart(ctx, { email } = {}) {
@@ -423,5 +449,5 @@ export function createAccounts({ db, cfg, core, limiter, google, mailer }) {
     };
   }
 
-  return { googleSignIn, emailStart, emailVerify, logout, fromSession, getAccount, updateAccount, exportData, deleteAccount, config };
+  return { googleSignIn, googleRedirect, emailStart, emailVerify, logout, fromSession, getAccount, updateAccount, exportData, deleteAccount, config };
 }

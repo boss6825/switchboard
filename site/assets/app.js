@@ -109,7 +109,7 @@ function loadGoogle() {
   return gisLoading;
 }
 
-async function setupGoogle(container, msg, onSignedIn) {
+async function setupGoogle(container, msg) {
   let cfg;
   try {
     cfg = await api("/v1/auth/config");
@@ -128,20 +128,13 @@ async function setupGoogle(container, msg, onSignedIn) {
     say(msg, e.message, "err");
     return;
   }
+  // Redirect mode: the button takes the whole page to Google, and Google posts the
+  // ID token to the API, which sets the session cookie and sends the browser back
+  // here. Unlike the popup, it works in in-app browsers and where FedCM is blocked.
   google.accounts.id.initialize({
     client_id: cfg.google_client_id,
-    ux_mode: "popup",
-    use_fedcm_for_button: true,
-    callback: async ({ credential }) => {
-      say(msg, "Signing you in…");
-      try {
-        const out = await api("/v1/auth/google", { method: "POST", body: { credential } });
-        say(msg, "");
-        onSignedIn(out.account, out.created);
-      } catch (e) {
-        say(msg, e.message, "err");
-      }
-    },
+    ux_mode: "redirect",
+    login_uri: `${API}/auth/google`,
   });
   const width = Math.min(container.clientWidth || 360, 400);
   google.accounts.id.renderButton(container, { type: "standard", theme: "filled_black", size: "large", text: "continue_with", shape: "pill", width });
@@ -166,6 +159,13 @@ function setupEmail(form, msg) {
     }
   });
 }
+
+const SIGNIN_ERRORS = {
+  email_unverified: "Google hasn't verified that account's email address. Use the email link instead.",
+  rate_limited: "Too many sign-ins from your network. Try again in an hour, or use the email link.",
+  origin: "That sign-in didn't come from Google. Try the Google button again.",
+  other: "Google sign-in didn't work. Try again, or use the email link.",
+};
 
 // ---------------------------------------------------------------- pages
 
@@ -197,7 +197,7 @@ const pages = {
 
     signup.hidden = false;
     setupEmail($("#email-form"), msg);
-    setupGoogle($("#google-btn"), msg, showReady);
+    setupGoogle($("#google-btn"), msg);
   },
 
   async verify() {
@@ -424,10 +424,11 @@ document.addEventListener("DOMContentLoaded", () => {
     ev.preventDefault();
     loadHistory();
   });
-  if (new URLSearchParams(location.search).get("deleted") === "1") {
-    const m = $("#signup-msg");
-    say(m, "Your account and everything in it is deleted.", "ok");
-  }
+  const q = new URLSearchParams(location.search);
+  if (q.get("deleted") === "1") say($("#signup-msg"), "Your account and everything in it is deleted.", "ok");
+  const signinError = q.get("signin_error");
+  if (signinError) say($("#signup-msg"), SIGNIN_ERRORS[signinError] || SIGNIN_ERRORS.other, "err");
+  if (q.has("signin_error") || q.has("deleted")) history.replaceState(null, "", location.pathname);
   const page = document.body.dataset.page;
   if (pages[page]) pages[page]();
   else whoAmI().then(setNav, () => {});
