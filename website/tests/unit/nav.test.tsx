@@ -99,16 +99,16 @@ describe("nav", () => {
     render(<Nav />);
     expect(await screen.findAllByRole("link", { name: "Sign in", hidden: true })).toHaveLength(2);
     for (const link of links("Sign in")) expect(link).toHaveAttribute("href", "/sign-in");
-    expect(links("Account")).toHaveLength(0);
+    expect(links("Dashboard")).toHaveLength(0);
     expect(ask).not.toHaveBeenCalled();
   });
 
-  it("signed in: Account instead of Sign in", async () => {
+  it("signed in: Dashboard instead of Sign in", async () => {
     setHint();
     vi.spyOn(api, "account").mockResolvedValue(mockAccount());
     render(<Nav />);
-    expect(await screen.findAllByRole("link", { name: "Account", hidden: true })).toHaveLength(2);
-    for (const link of links("Account")) expect(link).toHaveAttribute("href", "/dashboard");
+    expect(await screen.findAllByRole("link", { name: "Dashboard", hidden: true })).toHaveLength(2);
+    for (const link of links("Dashboard")) expect(link).toHaveAttribute("href", "/dashboard");
     expect(links("Sign in")).toHaveLength(0);
   });
 
@@ -116,9 +116,9 @@ describe("nav", () => {
     render(<Nav />);
     await screen.findAllByRole("link", { name: "Sign in", hidden: true });
     act(() => announceSession(mockAccount()));
-    expect(links("Account")).toHaveLength(2);
+    expect(links("Dashboard")).toHaveLength(2);
     act(() => announceSession(null));
     expect(links("Sign in")).toHaveLength(2);
-    expect(links("Account")).toHaveLength(0);
+    expect(links("Dashboard")).toHaveLength(0);
   });
 });

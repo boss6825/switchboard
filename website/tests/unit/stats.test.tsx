@@ -140,7 +140,7 @@ describe("fetchStats", () => {
 describe("StatsBoard", () => {
   it("without numbers: says the count isn't available, and still explains how it is counted", () => {
     render(<StatsBoard stats={null} />);
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Plugged in on this many machines");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Installed on this many computers");
     expect(screen.getByRole("status")).toHaveTextContent("The count isn't available right now.");
     expect(screen.queryByRole("img")).toBeNull();
     expect(screen.getByText("sw telemetry off")).toBeInTheDocument();

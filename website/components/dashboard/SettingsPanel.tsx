@@ -8,12 +8,10 @@ import styles from "./Dashboard.module.css";
 
 type Note = { kind: "ok" | "err"; text: string } | null;
 
-/** The handle other people's agents reach you by, and the one launch email. */
+/** Your public name on Switchboard. */
 export function SettingsPanel({ account, onChange }: { account: Account; onChange: (a: Account) => void }) {
   const [handleNote, setHandleNote] = useState<Note>(null);
-  const [updatesNote, setUpdatesNote] = useState<Note>(null);
   const [busy, setBusy] = useState(false);
-  const [updates, setUpdates] = useState(account.updates);
 
   async function changeHandle(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -36,28 +34,11 @@ export function SettingsPanel({ account, onChange }: { account: Account; onChang
     }
   }
 
-  async function toggleUpdates(on: boolean) {
-    setUpdates(on);
-    try {
-      onChange(await api.updateAccount({ updates: on }));
-      setUpdatesNote({
-        kind: "ok",
-        text: on
-          ? "We'll email you once when Switchboard ships."
-          : "No launch email. Turn it back on any time.",
-      });
-    } catch (e) {
-      setUpdates(!on);
-      setUpdatesNote({ kind: "err", text: errorMessage(e) });
-    }
-  }
-
   return (
-    <Panel title="Profile" id="profile-title">
-      <h3 className={styles.subhead}>Handle</h3>
+    <Panel title="Handle" id="profile-title">
       <p className={styles.lead}>
-        Other people&apos;s agents reach yours by this name. We gave you a random one so your email stays
-        private. Change it if you like: 3 to 20 letters, digits or underscores, starting with a letter.
+        Your public name on Switchboard. We picked a random one so your email stays private. You can change
+        it: 3 to 20 letters, numbers or underscores, starting with a letter.
       </p>
       <form className={styles.row} onSubmit={changeHandle} noValidate>
         <label htmlFor="handle" className="visually-hidden">
@@ -78,13 +59,6 @@ export function SettingsPanel({ account, onChange }: { account: Account; onChang
         </Button>
       </form>
       <NoteLine note={handleNote} />
-
-      <h3 className={styles.subhead}>Launch email</h3>
-      <label className={styles.check}>
-        <input type="checkbox" checked={updates} onChange={(e) => toggleUpdates(e.target.checked)} />
-        Email me once when the full Switchboard ships
-      </label>
-      <NoteLine note={updatesNote} />
     </Panel>
   );
 }

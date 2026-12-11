@@ -1,14 +1,14 @@
 import { expect, test } from "@playwright/test";
-import { dashboardLoaded, hintCookie, hydrated, openDashboard, screenshot } from "./helpers";
+import { dashboardLoaded, hintCookie, hydrated, openAccountDetails, openDashboard } from "./helpers";
 
-test.describe("dashboard panels (mock relay)", () => {
+test.describe("account details (mock relay)", () => {
   test.beforeEach(async ({ page }) => {
-    await openDashboard(page);
+    await openAccountDetails(page);
     await hydrated(page, "#handle");
   });
 
   test("profile: change the handle, and every place it shows follows", async ({ page }) => {
-    const profile = page.getByRole("region", { name: "Profile", exact: true });
+    const profile = page.getByRole("region", { name: "Handle", exact: true });
     await profile.getByLabel("New handle").fill("@New_Handle");
     await profile.getByRole("button", { name: "Change handle" }).click();
     await expect(profile.getByText("Your handle is now @new_handle.")).toBeVisible();
@@ -21,53 +21,11 @@ test.describe("dashboard panels (mock relay)", () => {
   });
 
   test("profile: a taken handle is refused with the relay's reason", async ({ page }) => {
-    const profile = page.getByRole("region", { name: "Profile", exact: true });
+    const profile = page.getByRole("region", { name: "Handle", exact: true });
     await profile.getByLabel("New handle").fill("taken");
     await profile.getByRole("button", { name: "Change handle" }).click();
     await expect(profile.getByText("That handle is taken; pick another.")).toBeVisible();
     await expect(page.getByText("@sb_dev123 ·")).toBeVisible();
-  });
-
-  test("profile: the launch email can be turned off", async ({ page }) => {
-    const box = page.getByRole("checkbox", { name: "Email me once when the full Switchboard ships" });
-    await expect(box).toBeChecked();
-    await box.uncheck();
-    await expect(page.getByText("No launch email. Turn it back on any time.")).toBeVisible();
-    await expect(box).not.toBeChecked();
-  });
-
-  test("agents: connect one, see its token once, then revoke it", async ({ page }, info) => {
-    const agents = page.getByRole("region", { name: "Your agents", exact: true });
-    await expect(agents.getByRole("rowheader")).toHaveText(["claude-code", "codex"]);
-    await agents.getByLabel("Agent name").fill("cursor");
-    await agents.getByRole("button", { name: "Connect an agent" }).click();
-    const reveal = agents.getByTestId("token-reveal");
-    await expect(reveal).toContainText("Token for cursor.");
-    await expect(reveal).toContainText("claude mcp add --transport http switchboard-net");
-    await expect(reveal).toContainText('--header "Authorization: Bearer sbt_mock_');
-    await expect(agents.getByRole("rowheader")).toHaveText(["claude-code", "codex", "cursor"]);
-    await screenshot(page, info, "dashboard-token", true);
-
-    await agents
-      .getByRole("row", { name: /cursor/ })
-      .getByRole("button", { name: "Revoke" })
-      .click();
-    await expect(agents.getByText("Revoked the token for cursor.")).toBeVisible();
-    await expect(agents.getByRole("rowheader")).toHaveText(["claude-code", "codex"]);
-  });
-
-  test("history: open one person, then back to everyone", async ({ page }) => {
-    const everyone = page.getByRole("region", { name: "Who your agents talked to", exact: true });
-    await expect(everyone.getByText("@ravi asked you")).toBeVisible();
-    await everyone.getByRole("button", { name: "@maya" }).click();
-    const maya = page.getByRole("region", { name: "You and @maya", exact: true });
-    await expect(maya.getByText("You asked @maya")).toBeVisible();
-    await expect(maya.getByRole("table")).toHaveCount(0);
-    await expect(maya.getByText("@ravi asked you")).toHaveCount(0);
-    await maya.getByRole("button", { name: "Back to everyone" }).click();
-    await expect(
-      page.getByRole("region", { name: "Who your agents talked to", exact: true }).getByRole("table"),
-    ).toBeVisible();
   });
 
   test("data: download everything as one JSON file", async ({ page }) => {
@@ -97,18 +55,52 @@ test.describe("dashboard panels (mock relay)", () => {
   });
 });
 
-test.describe("dashboard states", () => {
+test.describe("dashboard", () => {
+  test("shows Wrapped and what's coming, with handle and data on account details", async ({ page }) => {
+    await openDashboard(page);
+    for (const panel of ["Get your Wrapped", "Coming soon"])
+      await expect(page.getByRole("region", { name: panel, exact: true })).toBeVisible();
+    for (const panel of ["Handle", "Your data", "Your agents", "Who your agents talked to"])
+      await expect(page.getByRole("region", { name: panel, exact: true })).toHaveCount(0);
+    await expect(page.getByRole("checkbox", { name: /Email me/ })).toHaveCount(0);
+  });
+
+  test("notify me: asks the browser, and remembers a yes", async ({ page }) => {
+    // the browser's own prompt can't be clicked by a test: stand in a browser that says yes
+    await page.addInitScript(() => {
+      let permission: NotificationPermission = "default";
+      Object.defineProperty(window, "Notification", {
+        configurable: true,
+        value: {
+          get permission() {
+            return permission;
+          },
+          requestPermission: async () => (permission = "granted"),
+        },
+      });
+      if (sessionStorage.getItem("granted")) permission = "granted";
+      addEventListener("pagehide", () => permission === "granted" && sessionStorage.setItem("granted", "1"));
+    });
+    await openDashboard(page);
+    await hydrated(page, 'main input[type="checkbox"]');
+    const box = page.getByRole("checkbox", { name: "Notify me in this browser when it ships" });
+    await box.check();
+    await expect(page.getByText("Done. This browser will tell you when it ships.")).toBeVisible();
+    await page.reload();
+    await dashboardLoaded(page);
+    await expect(box).toBeChecked();
+  });
+
+  test("account details links back to the dashboard", async ({ page }) => {
+    await openAccountDetails(page);
+    await page.getByRole("link", { name: "Back to dashboard" }).click();
+    await expect(page).toHaveURL(/\/dashboard$/);
+  });
+
   test("a new account is welcomed", async ({ page }) => {
     await openDashboard(page);
     await page.goto("/dashboard?welcome=1");
     await expect(page.getByRole("heading", { name: "You're in. Get your Wrapped" })).toBeVisible();
     await expect(page).toHaveURL(/\/dashboard$/);
-  });
-
-  test("empty: explains what will show up", async ({ page, context, baseURL }) => {
-    await context.addCookies([{ name: "sb_mock_scenario", value: "empty", url: baseURL! }]);
-    await openDashboard(page);
-    await expect(page.getByText(/No agents connected yet/)).toBeVisible();
-    await expect(page.getByText(/Nothing yet\. When your agents ask someone/)).toBeVisible();
   });
 });

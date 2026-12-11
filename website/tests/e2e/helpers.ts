@@ -102,3 +102,12 @@ export async function screenshot(page: Page, info: TestInfo, name: string, fullP
     animations: "disabled",
   });
 }
+
+/** Signs in with the mock, then opens the account details page from the dashboard's link. */
+export async function openAccountDetails(page: Page) {
+  await openDashboard(page);
+  await hydrated(page, 'main a[href="/dashboard/account"]');
+  await page.getByRole("link", { name: "Account details" }).click();
+  await page.waitForURL((url) => url.pathname === "/dashboard/account");
+  await dashboardLoaded(page);
+}

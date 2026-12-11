@@ -4,7 +4,8 @@ import { fetchStats } from "@/lib/stats/counter";
 
 export const metadata: Metadata = {
   title: "Stats",
-  description: "How many machines Switchboard runs on, from its anonymous install ping.",
+  description:
+    "How many computers Switchboard is installed on, counted from an anonymous ping sent at install.",
   alternates: { canonical: "/stats" },
 };
 

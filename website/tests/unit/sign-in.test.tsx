@@ -270,7 +270,7 @@ describe("hero buttons", () => {
     vi.spyOn(api, "account").mockResolvedValue(mockAccount());
     render(<HeroCta />);
     expect(await screen.findByText(INSTALL_COMMAND)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Your account" })).toHaveAttribute("href", "/dashboard");
+    expect(screen.getByRole("link", { name: "Dashboard" })).toHaveAttribute("href", "/dashboard");
     expect(screen.queryByRole("link", { name: hero.signIn })).toBeNull();
   });
 });

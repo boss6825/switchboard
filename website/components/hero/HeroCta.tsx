@@ -22,7 +22,7 @@ export function HeroCta() {
         </ButtonLink>
       )}
       <ButtonLink href={signedIn ? "/dashboard" : "/#what"} variant="ghost" prefetch={!signedIn}>
-        {signedIn ? "Your account" : hero.whatIs}
+        {signedIn ? "Dashboard" : hero.whatIs}
       </ButtonLink>
     </div>
   );

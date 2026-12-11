@@ -13,7 +13,8 @@ export function Hero() {
         <Mascot />
         <h1 className={styles.title} data-hero-block>
           {before} <br />
-          {middle} <em>{emphasis}</em> {after}
+          {middle && `${middle} `}
+          <em>{emphasis}</em> {after}
         </h1>
         <p className={styles.sub} data-hero-block>
           {hero.subtitle}

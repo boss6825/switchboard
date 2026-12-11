@@ -16,8 +16,8 @@ const nextConfig: NextConfig = {
   async redirects() {
     // addresses from the old static site (site/), still in old emails and bookmarks
     return [
-      { source: "/account", destination: "/dashboard", permanent: false },
-      { source: "/account.html", destination: "/dashboard", permanent: false },
+      { source: "/account", destination: "/dashboard/account", permanent: false },
+      { source: "/account.html", destination: "/dashboard/account", permanent: false },
       { source: "/privacy.html", destination: "/privacy", permanent: true },
       { source: "/terms.html", destination: "/terms", permanent: true },
       { source: "/index.html", destination: "/", permanent: true },

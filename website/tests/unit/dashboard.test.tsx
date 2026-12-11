@@ -1,15 +1,15 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { AgentsPanel } from "@/components/dashboard/AgentsPanel";
+import { AccountDetailsApp } from "@/components/dashboard/AccountDetailsApp";
+import { ComingSoonPanel } from "@/components/dashboard/ComingSoonPanel";
 import { DashboardApp } from "@/components/dashboard/DashboardApp";
 import { formatSeen, isoDate, providerName } from "@/components/dashboard/format";
-import { HistoryBody } from "@/components/dashboard/HistoryPanel";
 import { ProfileHeader } from "@/components/dashboard/ProfileHeader";
 import { WrappedPanel } from "@/components/dashboard/WrappedPanel";
 import { INSTALL_COMMAND, wrapped } from "@/content/site";
-import { api, ApiError, type Account, type History } from "@/lib/api";
-import { MOCK_SCENARIO_COOKIE, mockAccount, mockHistory } from "@/lib/api/mock";
+import { api, ApiError, type Account } from "@/lib/api";
+import { MOCK_SCENARIO_COOKIE, mockAccount } from "@/lib/api/mock";
 import { auth } from "@/lib/auth";
 import { fastMock, hint, mockScenario, mockSignedIn, visit } from "./helpers";
 import { stubMatchMedia } from "./setup";
@@ -34,6 +34,15 @@ async function openDashboard() {
   await waitFor(() => expect(document.querySelector('[data-state="loading"]')).toBeNull());
   return user;
 }
+/** The same, for the account details page. */
+async function openAccount() {
+  mockSignedIn();
+  const user = userEvent.setup();
+  render(<AccountDetailsApp />);
+  await screen.findByRole("heading", { level: 1 });
+  return user;
+}
+const link = { href: "/dashboard/account", label: "Account details" };
 
 describe("dashboard: who can see it", () => {
   it("shows a loading state while the relay is asked", () => {
@@ -72,15 +81,15 @@ describe("dashboard: panels with the mock relay's data", () => {
     expect(screen.getByText("dev@example.com")).toHaveTextContent("@sb_dev123 · dev@example.com");
     expect(screen.getByText(/Signs in with Email link · Member since \d{4}-\d{2}-\d{2}/)).toBeInTheDocument();
     expect(screen.getByText("DU")).toBeInTheDocument(); // initials
-    for (const title of [
-      "Get your Wrapped",
-      "Profile",
-      "Your data",
-      "Your agents",
-      "Who your agents talked to",
-    ]) {
-      expect(region(title)).toBeInTheDocument();
-    }
+    for (const title of ["Get your Wrapped", "Coming soon"]) expect(region(title)).toBeInTheDocument();
+    // handle, export and delete live on the account details page
+    expect(screen.queryByRole("region", { name: "Your data" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Handle" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Your agents" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Account details" })).toHaveAttribute(
+      "href",
+      "/dashboard/account",
+    );
     expect(hint()).toBe("1"); // the relay confirmed the session
   });
 
@@ -91,47 +100,12 @@ describe("dashboard: panels with the mock relay's data", () => {
     expect(location.pathname).toBe("/dashboard");
     expect(location.search).toBe("");
   });
-
-  it("agents: one row per token, with when it was made and last used", async () => {
-    await openDashboard();
-    const agents = within(region("Your agents"));
-    expect(agents.getAllByRole("rowheader").map((r) => r.textContent)).toEqual(["claude-code", "codex"]);
-    const codex = agents.getByRole("rowheader", { name: "codex" }).closest("tr")!;
-    expect(within(codex).getByText("Never")).toBeInTheDocument();
-    expect(within(codex).getByText(/^\d{4}-\d{2}-\d{2}$/)).toBeInTheDocument();
-    const claude = agents.getByRole("rowheader", { name: "claude-code" }).closest("tr")!;
-    expect(within(claude).getByText("30 min ago")).toBeInTheDocument();
-  });
-
-  it("history: everyone, then what was said, and how long it is kept", async () => {
-    await openDashboard();
-    const history = within(region("Who your agents talked to"));
-    expect(history.getByRole("button", { name: "@maya" })).toBeInTheDocument();
-    expect(history.getByRole("button", { name: "@ravi" })).toBeInTheDocument();
-    expect(history.getByText(/You asked @maya/)).toHaveTextContent("answered");
-    expect(history.getByText("Which test runner does the billing service use?")).toBeInTheDocument();
-    expect(history.getByText("Answer: Vitest, with the setup in tests/setup.ts.")).toBeInTheDocument();
-    expect(history.getByText(/@ravi asked you/)).toHaveTextContent("pending");
-    expect(history.getByText(/Code golf, against @maya/)).toHaveTextContent("finished");
-    expect(history.getByText("FizzBuzz in the fewest characters")).toBeInTheDocument();
-    expect(
-      history.getByText("Questions are kept 30 days and challenges 90 days, then deleted."),
-    ).toBeInTheDocument();
-  });
-
-  it("empty: explains what will show up", async () => {
-    mockScenario("empty");
-    await openDashboard();
-    expect(within(region("Your agents")).getByText(/No agents connected yet/)).toBeInTheDocument();
-    expect(within(region("Who your agents talked to")).getByText(/Nothing yet/)).toBeInTheDocument();
-    expect(screen.queryByRole("table")).toBeNull();
-  });
 });
 
-describe("profile panel: handle and launch email", () => {
+describe("account details: handle", () => {
   it("changes the handle everywhere it is shown", async () => {
-    const user = await openDashboard();
-    const profile = within(region("Profile"));
+    const user = await openAccount();
+    const profile = within(region("Handle"));
     await user.type(profile.getByLabelText("New handle"), "@New_Handle");
     await user.click(profile.getByRole("button", { name: "Change handle" }));
     expect(await profile.findByText("Your handle is now @new_handle.")).toBeInTheDocument();
@@ -146,8 +120,8 @@ describe("profile panel: handle and launch email", () => {
     ["taken", "That handle is taken; pick another."],
     ["1abc", "A handle is 3-20 characters: letters, digits and _, starting with a letter."],
   ])("refuses %s with the relay's reason", async (handle, message) => {
-    const user = await openDashboard();
-    const profile = within(region("Profile"));
+    const user = await openAccount();
+    const profile = within(region("Handle"));
     await user.type(profile.getByLabelText("New handle"), handle);
     await user.click(profile.getByRole("button", { name: "Change handle" }));
     expect(await profile.findByRole("alert")).toHaveTextContent(message);
@@ -156,179 +130,12 @@ describe("profile panel: handle and launch email", () => {
   });
 
   it("asks for a handle before sending", async () => {
-    const user = await openDashboard();
-    const profile = within(region("Profile"));
+    const user = await openAccount();
+    const profile = within(region("Handle"));
     await user.type(profile.getByLabelText("New handle"), "  @ ");
     await user.click(profile.getByRole("button", { name: "Change handle" }));
     expect(profile.getByRole("alert")).toHaveTextContent("Type the handle you want.");
     expect(api.updateAccount).not.toHaveBeenCalled();
-  });
-
-  it("turns the launch email off and on", async () => {
-    const user = await openDashboard();
-    const profile = within(region("Profile"));
-    const box = profile.getByRole("checkbox", { name: "Email me once when the full Switchboard ships" });
-    expect(box).toBeChecked();
-    await user.click(box);
-    expect(await profile.findByText("No launch email. Turn it back on any time.")).toBeInTheDocument();
-    expect(box).not.toBeChecked();
-    expect(api.updateAccount).toHaveBeenLastCalledWith({ updates: false });
-    await user.click(box);
-    expect(await profile.findByText("We'll email you once when Switchboard ships.")).toBeInTheDocument();
-    expect(box).toBeChecked();
-  });
-
-  it("puts the box back when saving fails", async () => {
-    const user = await openDashboard();
-    vi.mocked(api.updateAccount).mockRejectedValueOnce(new ApiError("network", "PATCH failed"));
-    const profile = within(region("Profile"));
-    const box = profile.getByRole("checkbox");
-    await user.click(box);
-    expect(await profile.findByRole("alert")).toHaveTextContent("Couldn't reach Switchboard.");
-    expect(box).toBeChecked();
-  });
-});
-
-describe("agents panel: tokens", () => {
-  it("connects an agent: shows the token once, with the command to add it", async () => {
-    const user = await openDashboard();
-    const agents = within(region("Your agents"));
-    await user.type(agents.getByLabelText("Agent name"), "cursor");
-    await user.click(agents.getByRole("button", { name: "Connect an agent" }));
-    const reveal = await agents.findByTestId("token-reveal");
-    const made = await vi.mocked(api.createToken).mock.results[0]!.value;
-    expect(reveal).toHaveTextContent("Token for cursor.");
-    expect(within(reveal).getAllByText(made.token, { exact: false })).toHaveLength(2);
-    expect(reveal).toHaveTextContent(
-      `claude mcp add --transport http switchboard-net https://api.switchboard.scafffold.com/mcp --header "Authorization: Bearer ${made.token}"`,
-    );
-    expect(within(reveal).getAllByRole("button", { name: "Copy" })).toHaveLength(2);
-    expect(await agents.findByRole("rowheader", { name: "cursor" })).toBeInTheDocument();
-    expect(agents.getByLabelText("Agent name")).toHaveValue("");
-  });
-
-  it("asks for a name, and shows the relay's reason for a bad one", async () => {
-    const user = await openDashboard();
-    const agents = within(region("Your agents"));
-    await user.click(agents.getByRole("button", { name: "Connect an agent" }));
-    expect(agents.getByRole("alert")).toHaveTextContent("Name the agent, for example claude-code.");
-    expect(api.createToken).not.toHaveBeenCalled();
-    await user.type(agents.getByLabelText("Agent name"), "bad/name");
-    await user.click(agents.getByRole("button", { name: "Connect an agent" }));
-    expect(await agents.findByRole("alert")).toHaveTextContent(
-      "Agent: letters, digits, spaces, dots, dashes and underscores.",
-    );
-    expect(agents.queryByTestId("token-reveal")).toBeNull();
-  });
-
-  it("revokes a token", async () => {
-    const user = await openDashboard();
-    const agents = within(region("Your agents"));
-    const row = agents.getByRole("rowheader", { name: "claude-code" }).closest("tr")!;
-    await user.click(within(row).getByRole("button", { name: "Revoke" }));
-    expect(await agents.findByText("Revoked the token for claude-code.")).toBeInTheDocument();
-    expect(api.revokeToken).toHaveBeenCalledWith("t_mock_claude");
-    await waitFor(() => expect(agents.queryByRole("rowheader", { name: "claude-code" })).toBeNull());
-    expect(agents.getByRole("rowheader", { name: "codex" })).toBeInTheDocument();
-  });
-
-  it("says when revoking fails, and reloads the list", async () => {
-    const user = await openDashboard();
-    vi.mocked(api.revokeToken).mockRejectedValueOnce(
-      new ApiError("http", "no live token with that id", 404, "not_found"),
-    );
-    const agents = within(region("Your agents"));
-    await user.click(agents.getAllByRole("button", { name: "Revoke" })[0]!);
-    expect(await agents.findByRole("alert")).toHaveTextContent("No live token with that id.");
-    await agents.findByRole("rowheader", { name: "claude-code" });
-    expect(api.tokens).toHaveBeenCalledTimes(2);
-  });
-
-  it("lists only agent tokens", async () => {
-    vi.mocked(api.tokens).mockResolvedValueOnce([
-      { id: "t1", kind: "agent", agent: null, created_at: "2026-12-01T00:00:00Z", last_used_at: null },
-      { id: "t2", kind: "cli", agent: "laptop", created_at: "2026-12-01T00:00:00Z", last_used_at: null },
-    ]);
-    render(<AgentsPanel />);
-    expect(await screen.findByRole("rowheader", { name: "agent" })).toBeInTheDocument();
-    expect(screen.queryByText("laptop")).toBeNull();
-  });
-
-  it("error: a message and a retry", async () => {
-    vi.mocked(api.tokens).mockRejectedValueOnce(new Error("down"));
-    mockSignedIn();
-    render(<AgentsPanel />);
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn't load this. Check your connection and try again.",
-    );
-    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(await screen.findByRole("rowheader", { name: "codex" })).toBeInTheDocument();
-  });
-});
-
-describe("history panel: one person", () => {
-  it("drills into one person and back", async () => {
-    const user = await openDashboard();
-    await user.click(within(region("Who your agents talked to")).getByRole("button", { name: "@maya" }));
-    expect(region("You and @maya")).toBeInTheDocument();
-    expect(api.history).toHaveBeenLastCalledWith("maya");
-    await waitFor(() => expect(within(region("You and @maya")).queryByRole("table")).toBeNull());
-    const maya = within(region("You and @maya"));
-    expect(maya.getByText(/You asked @maya/)).toBeInTheDocument();
-    expect(maya.queryByText(/@ravi asked you/)).toBeNull();
-    expect(maya.getByText(/Code golf, against @maya/)).toBeInTheDocument();
-
-    await user.click(maya.getByRole("button", { name: "Back to everyone" }));
-    const everyone = within(region("Who your agents talked to"));
-    expect(await everyone.findByRole("button", { name: "@ravi" })).toBeInTheDocument();
-    expect(api.history).toHaveBeenLastCalledWith(undefined);
-  });
-
-  it("while one person's history loads, the previous list is not shown under their name", async () => {
-    const user = await openDashboard();
-    vi.mocked(api.history).mockImplementationOnce(() => new Promise<History>(() => {}));
-    await user.click(within(region("Who your agents talked to")).getByRole("button", { name: "@maya" }));
-    const maya = within(region("You and @maya"));
-    expect(maya.getByRole("status", { name: "Loading history" })).toBeInTheDocument();
-    expect(maya.queryByRole("table")).toBeNull();
-  });
-
-  it("someone with nothing left: says what is kept", () => {
-    const history: History = { ...mockHistory("nobody"), asks: [], challenges: [] };
-    render(<HistoryBody history={history} onOpen={vi.fn()} />);
-    expect(screen.getByText("Nothing between you and @nobody is still kept.")).toBeInTheDocument();
-    expect(screen.queryByRole("table")).toBeNull();
-  });
-
-  it("shows declined questions, open challenges and readable statuses", () => {
-    const history: History = {
-      ...mockHistory(),
-      asks: [
-        {
-          id: "a1",
-          direction: "received",
-          from: "ravi",
-          to: "sb_dev123",
-          question: "Can I see the keys?",
-          status: "needs_answer",
-          decline_reason: "not something I share",
-          created_at: "2026-12-10T08:00:00Z",
-        },
-      ],
-      challenges: [{ id: "r1", title: "Speed run", topic: null, status: "open", opponent: null }],
-    };
-    const onOpen = vi.fn();
-    render(<HistoryBody history={history} onOpen={onOpen} />);
-    expect(screen.getByText(/@ravi asked you, 2026-12-10/)).toHaveTextContent("needs answer");
-    expect(screen.getByText("Declined: not something I share")).toBeInTheDocument();
-    expect(screen.getByText(/Speed run, waiting for an opponent/)).toHaveTextContent("open");
-  });
-
-  it("opening a contact passes its handle up", async () => {
-    const onOpen = vi.fn();
-    render(<HistoryBody history={mockHistory()} onOpen={onOpen} />);
-    await userEvent.click(screen.getByRole("button", { name: "@ravi" }));
-    expect(onOpen).toHaveBeenCalledWith("ravi");
   });
 });
 
@@ -343,7 +150,7 @@ describe("data panel: export and delete", () => {
       expect(this.href).toBe("blob:mock-export");
       expect(this.download).toBe("switchboard-export-sb_dev123.json");
     });
-    const user = await openDashboard();
+    const user = await openAccount();
     const data = within(region("Your data"));
     await user.click(data.getByRole("button", { name: "Download my data" }));
     expect(await data.findByText("Downloaded switchboard-export-sb_dev123.json.")).toBeInTheDocument();
@@ -353,7 +160,7 @@ describe("data panel: export and delete", () => {
   });
 
   it("says when the export fails", async () => {
-    const user = await openDashboard();
+    const user = await openAccount();
     vi.mocked(api.exportData).mockRejectedValueOnce(new Error("down"));
     const data = within(region("Your data"));
     await user.click(data.getByRole("button", { name: "Download my data" }));
@@ -361,7 +168,7 @@ describe("data panel: export and delete", () => {
   });
 
   it("delete stays disabled until the handle is typed exactly", async () => {
-    const user = await openDashboard();
+    const user = await openAccount();
     const data = within(region("Your data"));
     const confirm = data.getByLabelText("Type sb_dev123 to confirm");
     const remove = data.getByRole("button", { name: "Delete my account" });
@@ -380,7 +187,7 @@ describe("data panel: export and delete", () => {
   });
 
   it("deletes the account, forgets the session and says so on the home page", async () => {
-    const user = await openDashboard();
+    const user = await openAccount();
     expect(hint()).toBe("1");
     const data = within(region("Your data"));
     await user.type(data.getByLabelText("Type sb_dev123 to confirm"), "sb_dev123");
@@ -392,7 +199,7 @@ describe("data panel: export and delete", () => {
   });
 
   it("a failed delete says why and can be tried again", async () => {
-    const user = await openDashboard();
+    const user = await openAccount();
     vi.mocked(api.deleteAccount).mockRejectedValueOnce(
       new ApiError("http", "could not delete right now", 500, "internal"),
     );
@@ -403,6 +210,84 @@ describe("data panel: export and delete", () => {
     expect(data.getByRole("button", { name: "Delete my account" })).toBeEnabled();
     expect(router.replace).not.toHaveBeenCalled();
     expect(hint()).toBe("1");
+  });
+});
+
+describe("account details page", () => {
+  it("signed out: sends you to sign in, coming back here", async () => {
+    render(<AccountDetailsApp />);
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/sign-in?next=%2Fdashboard%2Faccount"));
+  });
+
+  it("the handle and data panels, and a way back", async () => {
+    await openAccount();
+    for (const title of ["Handle", "Your data"]) expect(region(title)).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox")).toBeNull(); // no launch email any more
+    expect(screen.getByRole("link", { name: "Back to dashboard" })).toHaveAttribute("href", "/dashboard");
+  });
+});
+
+describe("coming soon: browser notification", () => {
+  const stubNotification = (
+    permission: NotificationPermission,
+    answer: NotificationPermission = permission,
+  ) => {
+    const requestPermission = vi.fn(async () => answer);
+    Object.defineProperty(window, "Notification", {
+      value: { permission, requestPermission },
+      configurable: true,
+      writable: true,
+    });
+    return requestPermission;
+  };
+  beforeEach(() => localStorage.clear());
+
+  it("says the agent network is coming", () => {
+    stubNotification("default");
+    render(<ComingSoonPanel />);
+    expect(screen.getByRole("heading", { level: 3 })).toHaveTextContent(
+      "Your agent can talk to anyone's agent on the internet",
+    );
+  });
+
+  it("ticking asks the browser, and remembers a yes", async () => {
+    const ask = stubNotification("default", "granted");
+    render(<ComingSoonPanel />);
+    const box = screen.getByRole("checkbox", { name: "Notify me in this browser when it ships" });
+    expect(box).not.toBeChecked();
+    await userEvent.click(box);
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText("Done. This browser will tell you when it ships.")).toBeInTheDocument();
+    expect(box).toBeChecked();
+    expect(localStorage.getItem("sb_notify_launch")).toBe("1");
+    await userEvent.click(box);
+    expect(box).not.toBeChecked();
+    expect(localStorage.getItem("sb_notify_launch")).toBeNull();
+  });
+
+  it("a blocked site: unticks and says how to allow it", async () => {
+    const ask = stubNotification("denied");
+    render(<ComingSoonPanel />);
+    const box = screen.getByRole("checkbox");
+    await userEvent.click(box);
+    expect(ask).not.toHaveBeenCalled();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Notifications are blocked for this site.");
+    expect(box).not.toBeChecked();
+  });
+
+  it("starts ticked when this browser already said yes", async () => {
+    stubNotification("granted");
+    localStorage.setItem("sb_notify_launch", "1");
+    render(<ComingSoonPanel />);
+    await waitFor(() => expect(screen.getByRole("checkbox")).toBeChecked());
+  });
+
+  it("a browser without notifications says so", async () => {
+    // @ts-expect-error removing the API to simulate an old browser
+    delete window.Notification;
+    render(<ComingSoonPanel />);
+    await userEvent.click(screen.getByRole("checkbox"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("This browser can't show notifications.");
   });
 });
 
@@ -423,7 +308,7 @@ describe("profile header and sign out", () => {
 
   it("says so when signing out fails", async () => {
     vi.mocked(api.signOut).mockRejectedValueOnce(new Error("down"));
-    render(<ProfileHeader account={base} />);
+    render(<ProfileHeader link={link} account={base} />);
     await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't sign out. Try again.");
     expect(screen.getByRole("button", { name: "Sign out" })).toBeEnabled();
@@ -431,14 +316,14 @@ describe("profile header and sign out", () => {
   });
 
   it("without a name: the handle is the title, and the initials come from it", () => {
-    render(<ProfileHeader account={{ ...base, name: null, handle: "ada_lovelace" }} />);
+    render(<ProfileHeader link={link} account={{ ...base, name: null, handle: "ada_lovelace" }} />);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("@ada_lovelace");
     expect(screen.getByText("AL")).toBeInTheDocument();
     expect(screen.queryByText(/@ada_lovelace ·/)).toBeNull();
   });
 
   it("no email, no sign-in methods, no date", () => {
-    render(<ProfileHeader account={{ ...base, email: null, sign_in: [], since: null }} />);
+    render(<ProfileHeader link={link} account={{ ...base, email: null, sign_in: [], since: null }} />);
     expect(screen.getByText("No email")).toBeInTheDocument();
     expect(screen.getByText("No sign-in methods")).toBeInTheDocument();
     expect(screen.queryByText(/Member since/)).toBeNull();
@@ -455,7 +340,7 @@ describe("profile header and sign out", () => {
         { provider: "passkey", ...method },
       ],
     };
-    render(<ProfileHeader account={account} />);
+    render(<ProfileHeader link={link} account={account} />);
     expect(screen.getByText(/Signs in with Google, Email link, passkey/)).toBeInTheDocument();
   });
 });
@@ -476,23 +361,9 @@ describe("rendering data from the relay", () => {
   const evil = '<script>window.__pwned = 1</script>"><img src=x onerror="window.__pwned=2">';
 
   it("shows HTML-looking strings as plain text, never as markup", async () => {
-    vi.mocked(api.tokens).mockResolvedValueOnce([
-      { id: "t1", kind: "agent", agent: evil, created_at: evil, last_used_at: evil },
-    ]);
-    const history: History = {
-      ...mockHistory(),
-      contacts: [{ handle: evil, asks_sent: 1, asks_received: 0, challenges: 0, last_at: evil }],
-      asks: [{ ...mockHistory().asks[0]!, to: evil, question: evil, answer: evil }],
-      challenges: [{ id: "r1", title: evil, topic: evil, status: evil, opponent: { handle: evil } }],
-    };
     const { container } = render(
-      <>
-        <ProfileHeader account={{ ...mockAccount(), name: evil, email: evil }} />
-        <AgentsPanel />
-        <HistoryBody history={history} onOpen={vi.fn()} />
-      </>,
+      <ProfileHeader link={link} account={{ ...mockAccount(), name: evil, email: evil }} />,
     );
-    await screen.findByRole("rowheader", { name: evil });
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(evil);
     expect(container.querySelector("script")).toBeNull();
     expect(container.querySelector("img[onerror]")).toBeNull();

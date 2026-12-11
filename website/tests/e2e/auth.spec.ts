@@ -28,9 +28,9 @@ test.describe("signed out", () => {
     });
   }
 
-  test("/account, the old address, goes to the dashboard (and so to sign-in)", async ({ page }) => {
+  test("/account, the old address, goes to account details (and so to sign-in)", async ({ page }) => {
     await page.goto("/account");
-    await expect(page).toHaveURL(/\/sign-in\?next=%2Fdashboard$/);
+    await expect(page).toHaveURL(/\/sign-in\?next=%2Fdashboard%2Faccount$/);
   });
 
   test("the nav offers Sign in, and the landing page asks nothing of the relay", async ({ page }) => {
@@ -47,13 +47,7 @@ test.describe("sign in with the mock Google button", () => {
     await signInWithMock(page);
     await expect(page).toHaveURL(/\/dashboard$/);
     await dashboardLoaded(page);
-    for (const panel of [
-      "Get your Wrapped",
-      "Profile",
-      "Your data",
-      "Your agents",
-      "Who your agents talked to",
-    ]) {
+    for (const panel of ["Get your Wrapped", "Coming soon"]) {
       await expect(page.getByRole("region", { name: panel, exact: true })).toBeVisible();
     }
     const stored = await page.evaluate(() => ({
@@ -76,7 +70,7 @@ test.describe("sign in with the mock Google button", () => {
     expect(response.headers()["cache-control"]).toContain("no-store");
   });
 
-  test("after sign-in the hero shows the install command and the nav says Account", async ({
+  test("after sign-in the hero shows the install command and the nav says Dashboard", async ({
     page,
   }, info) => {
     await signInWithMock(page, "/#start");
@@ -84,9 +78,9 @@ test.describe("sign in with the mock Google button", () => {
     await heroReady(page);
     const hero = page.locator("header#start");
     await expect(hero.getByText(COMMAND)).toBeVisible();
-    await expect(hero.getByRole("link", { name: "Your account" })).toHaveAttribute("href", "/dashboard");
+    await expect(hero.getByRole("link", { name: "Dashboard" })).toHaveAttribute("href", "/dashboard");
     await expect(hero.getByRole("link", { name: "Get your Wrapped" })).toHaveCount(0);
-    await expect(page.locator(ACCOUNT_LINK).first()).toHaveText("Account");
+    await expect(page.locator(ACCOUNT_LINK).first()).toHaveText("Dashboard");
     await expect(page.locator(SIGN_IN_LINK)).toHaveCount(0);
     await screenshot(page, info, "landing-signed-in");
   });
@@ -98,11 +92,11 @@ test.describe("sign in with the mock Google button", () => {
     await expect(page).toHaveURL(/\/stats$/);
   });
 
-  test("/account goes to the dashboard when signed in", async ({ page }) => {
+  test("/account goes to account details when signed in", async ({ page }) => {
     await signInWithMock(page);
     await expect(page).toHaveURL(/\/dashboard$/);
     await page.goto("/account");
-    await expect(page).toHaveURL(/\/dashboard$/);
+    await expect(page).toHaveURL(/\/dashboard\/account$/);
     await dashboardLoaded(page);
   });
 
@@ -159,7 +153,7 @@ test.describe("sign in with an emailed link", () => {
     await signInWithEmailLink(page, "/stats");
     await expect(page).toHaveURL(/\/stats$/);
     await expect(
-      page.getByRole("heading", { level: 1, name: "Plugged in on this many machines" }),
+      page.getByRole("heading", { level: 1, name: "Installed on this many computers" }),
     ).toBeVisible();
   });
 

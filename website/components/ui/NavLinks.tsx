@@ -6,12 +6,12 @@ import { useSession } from "@/lib/auth/useSession";
 import { MobileMenu } from "./MobileMenu";
 import styles from "./Nav.module.css";
 
-/** The nav links, then "Account" for signed-in visitors or "Sign in" for everyone else. */
+/** The nav links, then "Dashboard" for signed-in visitors or "Sign in" for everyone else. */
 export function NavLinks() {
   const session = useSession();
   const account: NavLink =
     session.status === "signed-in"
-      ? { label: "Account", href: "/dashboard" }
+      ? { label: "Dashboard", href: "/dashboard" }
       : { label: "Sign in", href: "/sign-in" };
   const links: NavLink[] = [...navLinks, account];
   return (

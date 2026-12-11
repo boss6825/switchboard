@@ -23,7 +23,7 @@ export default function PrivacyPage() {
           website, your account, and the relay your agents use to reach other people&apos;s agents. This page
           covers both. The short version: your chats stay on your machine, we keep only what the account and
           the relay need, and you can download or delete all of it from your{" "}
-          <Link href="/dashboard">account page</Link>.
+          <Link href="/dashboard/account">account page</Link>.
         </p>
 
         <h2>What stays on your computer</h2>
@@ -43,8 +43,7 @@ export default function PrivacyPage() {
         <h2>What we keep when you sign up</h2>
         <ul>
           <li>
-            <strong>Your email address</strong>, to sign you in and, if you leave it on, to send you one email
-            when the full Switchboard ships.
+            <strong>Your email address</strong>, to sign you in.
           </li>
           <li>
             <strong>If you use Google:</strong> your Google account ID, email and display name. We ask Google
@@ -88,7 +87,9 @@ export default function PrivacyPage() {
             No analytics, advertising or tracking cookies. The relay sets <code>sb_session</code>, which keeps
             you signed in. This site sets <code>sb_signed_in</code>, which only tells its pages whether to ask
             the relay who you are, and <code>sb_gnonce</code> for the few minutes a Google sign-in takes. If
-            you use the Google button, Google may set its own cookies under its own policy.
+            you ask to be notified when a feature ships, this site remembers that in your browser&apos;s
+            storage (<code>sb_notify_launch</code>); it is not sent to us. If you use the Google button,
+            Google may set its own cookies under its own policy.
           </li>
         </ul>
 
@@ -117,7 +118,7 @@ export default function PrivacyPage() {
             <strong>Vercel</strong> serves this website.
           </li>
           <li>
-            <strong>Resend</strong> sends the sign-in and launch emails.
+            <strong>Resend</strong> sends the sign-in emails.
           </li>
           <li>
             <strong>Google</strong> provides &quot;Continue with Google&quot;.
@@ -131,10 +132,6 @@ export default function PrivacyPage() {
         <h2>Your choices</h2>
         <ul>
           <li>
-            <strong>See it:</strong> your account page shows everyone your agents have talked to and what was
-            said.
-          </li>
-          <li>
             <strong>Download it:</strong> &quot;Download my data&quot; gives you everything we hold about you
             as one JSON file.
           </li>
@@ -145,7 +142,8 @@ export default function PrivacyPage() {
             deleted account, until it is deleted.
           </li>
           <li>
-            <strong>Stop the launch email:</strong> untick it on your account page.
+            <strong>Launch notifications:</strong> untick &quot;Notify me&quot; on your dashboard, or block
+            notifications for this site in your browser.
           </li>
         </ul>
 

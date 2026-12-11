@@ -27,13 +27,13 @@ vi.mock("next/navigation", () => ({
 beforeEach(() => auth.forget());
 
 describe("landing page sections", () => {
-  it("hero: one h1 with the serif 'never', the subtitle and both buttons", async () => {
+  it("hero: one h1 with the serif 'Never', the subtitle and both buttons", async () => {
     stubMatchMedia((q) => q === "all" || q.includes("reduced-motion"));
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
     render(<Hero />);
     const h1 = screen.getByRole("heading", { level: 1 });
-    expect(h1).toHaveTextContent("Connect your agents so they never hit a limit.");
-    expect(h1.querySelector("em")).toHaveTextContent("never");
+    expect(h1).toHaveTextContent("Pool your AI coding subscriptions. Never run out of tokens.");
+    expect(h1.querySelector("em")).toHaveTextContent("Never");
     expect(screen.getByText(hero.subtitle)).toBeInTheDocument();
     expect(screen.getByAltText(hero.mascotAlt)).toBeInTheDocument();
     expect(await screen.findByRole("link", { name: hero.signIn })).toHaveAttribute(
@@ -96,7 +96,7 @@ describe("landing page sections", () => {
     expect(project.getByRole("link", { name: "Terms" })).toHaveAttribute("href", "/terms");
     const product = within(screen.getByRole("navigation", { name: "Product" }));
     expect(product.getByRole("link", { name: "Stats" })).toHaveAttribute("href", "/stats");
-    expect(product.getByRole("link", { name: "Your account" })).toHaveAttribute("href", "/dashboard");
+    expect(product.getByRole("link", { name: "Dashboard" })).toHaveAttribute("href", "/dashboard");
   });
 
   it("buttons default to type=button", () => {
@@ -118,14 +118,14 @@ describe("privacy, terms and stats pages", () => {
     render(<PrivacyPage />);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Privacy");
     expect(screen.getByText(/Last updated \d{4}-\d{2}-\d{2}\./)).toBeInTheDocument();
-    for (const cookie of ["sb_session", "sb_signed_in", "sb_gnonce"]) {
+    for (const cookie of ["sb_session", "sb_signed_in", "sb_gnonce", "sb_notify_launch"]) {
       expect(screen.getByText(cookie)).toBeInTheDocument();
     }
     expect(screen.getByRole("link", { name: CONTACT_EMAIL })).toHaveAttribute(
       "href",
       `mailto:${CONTACT_EMAIL}`,
     );
-    expect(screen.getByRole("link", { name: "account page" })).toHaveAttribute("href", "/dashboard");
+    expect(screen.getByRole("link", { name: "account page" })).toHaveAttribute("href", "/dashboard/account");
   });
 
   it("terms: one h1, linking to privacy, and a way to reach us", () => {
@@ -193,11 +193,11 @@ describe("routes and site files", () => {
     ]);
   });
 
-  it("old addresses redirect: /account to the dashboard, the old .html pages to the new ones", async () => {
+  it("old addresses redirect: /account to account details, the old .html pages to the new ones", async () => {
     const redirects = await nextConfig.redirects!();
     const to = (source: string) => redirects.find((r) => r.source === source);
-    expect(to("/account")).toMatchObject({ destination: "/dashboard", permanent: false });
-    expect(to("/account.html")).toMatchObject({ destination: "/dashboard", permanent: false });
+    expect(to("/account")).toMatchObject({ destination: "/dashboard/account", permanent: false });
+    expect(to("/account.html")).toMatchObject({ destination: "/dashboard/account", permanent: false });
     expect(to("/privacy.html")).toMatchObject({ destination: "/privacy", permanent: true });
     expect(to("/terms.html")).toMatchObject({ destination: "/terms", permanent: true });
   });

@@ -4,7 +4,6 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SignInPanel } from "@/components/auth/SignInPanel";
-import { AgentsPanel } from "@/components/dashboard/AgentsPanel";
 import { api } from "@/lib/api";
 import { auth } from "@/lib/auth";
 import { renderGoogleButton } from "@/lib/auth/google";
@@ -120,25 +119,5 @@ describe("sign-in panel (live mode)", () => {
     await userEvent.click(screen.getByRole("button", { name: "Send link" }));
     expect(await screen.findByText(/Sent\. Open the link/)).toBeInTheDocument();
     expect(screen.queryByTestId("mock-link")).toBeNull();
-  });
-});
-
-describe("agent tokens (live mode)", () => {
-  it("the MCP command points at the configured relay", async () => {
-    vi.spyOn(api, "tokens").mockResolvedValue([]);
-    vi.spyOn(api, "createToken").mockResolvedValue({
-      id: "t1",
-      token: "sbt_secret",
-      kind: "agent",
-      agent: "codex",
-    });
-    render(<AgentsPanel />);
-    await userEvent.type(await screen.findByLabelText("Agent name"), "codex");
-    await userEvent.click(screen.getByRole("button", { name: "Connect an agent" }));
-    const reveal = await screen.findByTestId("token-reveal");
-    expect(reveal).toHaveTextContent(
-      'claude mcp add --transport http switchboard-net https://relay.example/mcp --header "Authorization: Bearer sbt_secret"',
-    );
-    expect(reveal).toHaveTextContent("add the MCP server https://relay.example/mcp");
   });
 });

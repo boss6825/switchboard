@@ -12,7 +12,7 @@ export default function NotFound() {
       <main id="main" className={styles.page}>
         <div className={styles.card}>
           <p className={styles.hint}>404</p>
-          <h1 className={styles.title}>This page isn&apos;t plugged in.</h1>
+          <h1 className={styles.title}>This page doesn&apos;t exist.</h1>
           <p className={styles.lead}>The link may be old, or the address may have a typo.</p>
           <div className={styles.controls}>
             <ButtonLink href="/">Back to Switchboard</ButtonLink>

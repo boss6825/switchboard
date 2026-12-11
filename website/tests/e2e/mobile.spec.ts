@@ -78,7 +78,7 @@ test.describe("tap targets", () => {
 test("the 404 page renders", async ({ page }, info) => {
   const response = await page.goto("/no-such-page");
   expect(response?.status()).toBe(404);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("This page isn't plugged in.");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("This page doesn't exist.");
   await expect(page.getByRole("link", { name: "Back to Switchboard" })).toBeVisible();
   await screenshot(page, info, "404");
 });

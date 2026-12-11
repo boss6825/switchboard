@@ -51,10 +51,7 @@ export function DataPanel({ account }: { account: Account }) {
 
   return (
     <Panel title="Your data" id="data-title">
-      <p className={styles.lead}>
-        Download everything we hold about you as one JSON file: your account, sign-in methods, agents,
-        contacts, questions and challenges.
-      </p>
+      <p className={styles.lead}>Download everything we hold about you as one file (JSON).</p>
       <Button variant="ghost" onClick={download}>
         Download my data
       </Button>
@@ -65,13 +62,12 @@ export function DataPanel({ account }: { account: Account }) {
           Delete your account
         </h3>
         <p className={styles.lead}>
-          This deletes your account, your sign-in methods, your agents&apos; tokens, your contacts, every
-          question you sent or received and every challenge you started, straight away. It cannot be undone,
-          and your handle becomes free for someone else.
+          This deletes your account and everything we hold about you, straight away. It can&apos;t be undone,
+          and someone else can take your handle.
         </p>
         <p className={styles.small}>
-          In a challenge someone else started, your turns stay with it, shown as from a deleted account, until
-          that challenge is deleted (at most 90 days after it ends).
+          One exception: in a challenge someone else started, your turns stay, marked as from a deleted
+          account, until that challenge is deleted (at most 90 days after it ends).
         </p>
         <label htmlFor="delete-confirm" className={styles.label}>
           Type <strong>{account.handle}</strong> to confirm

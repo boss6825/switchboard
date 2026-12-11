@@ -44,6 +44,25 @@
   overflow-wrap: anywhere;
 }
 
+.headActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 10px;
+}
+.soon {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border: 1px solid var(--node-ring);
+  border-radius: 999px;
+  color: var(--green-bright);
+  font: 500 11px var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  vertical-align: middle;
+}
+
 /* grid of panels: one column on phones, two on tablets and up */
 .grid {
   display: grid;
@@ -469,5 +488,8 @@
   }
   .profile {
     flex-wrap: wrap;
+  }
+  .headActions {
+    width: 100%;
   }
 }

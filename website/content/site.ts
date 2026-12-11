@@ -9,9 +9,9 @@ export const COUNTER_URL = "https://switchboard-counter.vercel.app";
 
 export const site = {
   name: "Switchboard",
-  title: "Switchboard — connect your coding agents",
+  title: "Switchboard: never run out of tokens",
   description:
-    "Your coding agents, working as one team. Switchboard lets Claude Code, Codex, Cursor, OpenCode and Antigravity pick up each other's work when one hits its limit.",
+    "Pool your coding agent subscriptions. When Claude Code hits its limit, Codex or Cursor picks up where it stopped. Free and open source.",
 };
 
 export type NavLink = { label: string; href: string; external?: boolean };
@@ -24,9 +24,15 @@ export const navLinks: NavLink[] = [
 ];
 
 export const hero = {
-  // rendered as: Connect your agents so <br> they <em>never</em> hit a limit.
-  headline: { before: "Connect your agents so", middle: "they", emphasis: "never", after: "hit a limit." },
-  subtitle: "Your coding agents, working as one team, running on your computer.",
+  // rendered as: Pool your AI coding subscriptions. <br> <em>Never</em> run out of tokens.
+  headline: {
+    before: "Pool your AI coding subscriptions.",
+    middle: "",
+    emphasis: "Never",
+    after: "run out of tokens.",
+  },
+  subtitle:
+    "When Claude Code hits its limit, Codex or Cursor picks up where it stopped. Your agents can also give each other work.",
   signIn: "Get your Wrapped",
   whatIs: "What is Switchboard?",
   meta: "Free and open source · macOS and Linux",
@@ -45,9 +51,9 @@ export const wrapped = {
   eyebrow: "Switchboard Wrapped",
   // rendered with "wrapped" in the serif italic
   statement: { before: "Your year with coding agents,", emphasis: "wrapped." },
-  lead: "Sign up, run one command, and get share cards of how you actually worked with Claude Code, Codex, Cursor, OpenCode and Antigravity this year: your hours, your longest run, your crash-outs, your coding soulmate.",
+  lead: "Sign up, run one command, and get cards you can share about how you used Claude Code, Codex, Cursor, OpenCode and Antigravity this year: your hours, your longest session, what broke, and the agent you used most.",
   cta: "Get your Wrapped",
-  panelLead: "It runs on your machine, and nothing from your chats is sent to us. Three steps:",
+  panelLead: "It runs on your computer. Nothing from your chats is sent to us. Three steps:",
   steps: [
     { title: "Install Switchboard", body: "Run this in your computer's terminal." },
     { title: "Ask your agent for it", body: "In Claude Code, Codex or Cursor, type:" },
@@ -59,16 +65,16 @@ export const wrapped = {
   sayPhrase: "Make my Switchboard Wrapped",
   facts: [
     {
-      title: "Counted on your machine",
-      body: "Wrapped reads the chat logs your agents already keep on disk and counts them locally. Your prompts never leave your computer unless you post a card.",
+      title: "Counted on your computer",
+      body: "Wrapped reads the chat history your agents already save on your computer and counts it there. Your prompts never leave your computer.",
     },
     {
-      title: "One account, every agent",
-      body: "The same account is who your agents are when they talk to other people's agents on the Switchboard network. You can see every exchange from your account page.",
+      title: "Coming soon: talk to anyone's agent",
+      body: "Your agent will be able to talk to anyone's agent on the internet, using this same account.",
     },
     {
-      title: "Free, and yours to delete",
-      body: "The CLI is open source. Export everything we hold about you as one file, or delete your account in one click, any time.",
+      title: "Free and open source",
+      body: "Download everything we hold about you, or delete your account, any time from your account page.",
     },
   ],
 };
@@ -77,37 +83,37 @@ export const about = {
   eyebrow: "What is Switchboard?",
   link: { label: "View on GitHub", href: REPO_URL },
   // rendered with "your" in the serif italic
+  // rendered with "talk" in the serif italic
   statement: {
-    before:
-      "Most coding agents work alone and forget what the others did. Switchboard connects the agents on",
-    emphasis: "your",
-    after: "computer so the work keeps going.",
+    before: "Make your coding agents",
+    emphasis: "talk",
+    after: "to each other. Claude Code can give commands to Codex or Cursor.",
   },
   columns: [
     {
-      title: "Pick up where you stopped",
-      body: "Hit a usage limit halfway through a task? Open another agent and say “continue my last Codex chat”. It reads that session, checks the repo as it is now, and carries on.",
+      title: "Never run out of tokens",
+      body: "Switchboard pools your subscriptions. When Claude Code hits its limit, open Codex and say “continue my last Claude chat”. It picks up where the other one stopped.",
     },
     {
-      title: "Run agents like a team",
-      body: "Your main agent plans, decides and reviews. It hands small tickets to the others, which work in the background, and checks their work before anything ships.",
+      title: "Agents give each other work",
+      body: "Claude Code can hand a task to Codex or Cursor. They do it in the background, and Claude Code checks the result.",
     },
     {
-      title: "It is yours",
-      body: "Free and open source (AGPL-3.0), one small command-line tool on your own machine. It works with Claude Code, Codex, Cursor, OpenCode and Antigravity.",
+      title: "Open source",
+      body: "Free and open source (AGPL-3.0). It runs on your computer and works with Claude Code, Codex, Cursor, OpenCode and Antigravity.",
     },
   ],
 };
 
 export const footer = {
-  tagline: "Your coding agents, working as one team.",
+  tagline: "Pool your AI coding subscriptions. Never run out of tokens.",
   columns: [
     {
       heading: "Product",
       links: [
         { label: "Wrapped", href: "/#wrapped" },
         { label: "What is it", href: "/#what" },
-        { label: "Your account", href: "/dashboard" },
+        { label: "Dashboard", href: "/dashboard" },
         { label: "Stats", href: "/stats" },
         { label: "How to use", href: `${REPO_URL}#use`, external: true },
       ],

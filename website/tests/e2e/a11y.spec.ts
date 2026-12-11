@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { heroReady, hydrated, openDashboard } from "./helpers";
+import { heroReady, hydrated, openAccountDetails, openDashboard } from "./helpers";
 
 // desktop and phone sizes are enough for axe; the other projects repeat them
 test.beforeEach(({}, info) => {
@@ -63,14 +63,8 @@ test("dashboard: no serious or critical violations", async ({ page }) => {
   expect(await scan(page)).toEqual([]);
 });
 
-test("dashboard with a new token shown: no serious or critical violations", async ({ page }) => {
-  await openDashboard(page);
-  await hydrated(page, "#agent");
-  await page.getByLabel("Agent name").fill("cursor");
-  await page.getByRole("button", { name: "Connect an agent" }).click();
-  await expect(page.getByTestId("token-reveal")).toBeVisible();
-  await expect(page.locator('[data-state="loading"]')).toHaveCount(0);
-  // the long MCP command scrolls sideways inside its <code>, which must be reachable by keyboard
+test("account details: no serious or critical violations", async ({ page }) => {
+  await openAccountDetails(page);
   expect(await scan(page)).toEqual([]);
 });
 

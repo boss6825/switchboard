@@ -22,7 +22,7 @@ test.describe("privacy, terms and stats", () => {
   test("/stats renders the counter, or says it isn't available", async ({ page }, info) => {
     // built from the counter's API when the site was built: either state is fine here
     await page.goto("/stats");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Plugged in on this many machines");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Installed on this many computers");
     await noHorizontalOverflow(page);
     await screenshot(page, info, "stats");
   });
@@ -55,8 +55,8 @@ test.describe("old addresses and site files", () => {
   });
 
   for (const [from, to, status] of [
-    ["/account", "/dashboard", 307],
-    ["/account.html", "/dashboard", 307],
+    ["/account", "/dashboard/account", 307],
+    ["/account.html", "/dashboard/account", 307],
     ["/privacy.html", "/privacy", 308],
     ["/terms.html", "/terms", 308],
     ["/index.html", "/", 308],

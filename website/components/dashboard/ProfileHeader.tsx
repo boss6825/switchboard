@@ -1,9 +1,16 @@
+import { ButtonLink } from "@/components/ui/Button";
 import type { Account } from "@/lib/api";
 import { isoDate, providerName } from "./format";
 import { SignOutButton } from "./SignOutButton";
 import styles from "./Dashboard.module.css";
 
-export function ProfileHeader({ account }: { account: Account }) {
+export function ProfileHeader({
+  account,
+  link,
+}: {
+  account: Account;
+  link: { href: string; label: string };
+}) {
   const shown = account.name || `@${account.handle}`;
   const initials = (account.name || account.handle)
     .split(/[\s_]+/)
@@ -28,7 +35,12 @@ export function ProfileHeader({ account }: { account: Account }) {
           {account.since && ` · Member since ${isoDate(account.since)}`}
         </p>
       </div>
-      <SignOutButton />
+      <div className={styles.headActions}>
+        <ButtonLink href={link.href} variant="ghost" prefetch={false}>
+          {link.label}
+        </ButtonLink>
+        <SignOutButton />
+      </div>
     </header>
   );
 }

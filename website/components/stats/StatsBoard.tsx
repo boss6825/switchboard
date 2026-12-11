@@ -10,7 +10,7 @@ export function StatsBoard({ stats }: { stats: Stats | null }) {
   return (
     <div className={styles.page}>
       <p className={styles.eyebrow}>Switchboard stats</p>
-      <h1 className={styles.title}>Plugged in on this many machines</h1>
+      <h1 className={styles.title}>Installed on this many computers</h1>
       {stats ? <Board stats={stats} /> : <Unavailable />}
       <div className={styles.note}>
         <p>
