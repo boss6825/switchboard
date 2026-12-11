@@ -1,6 +1,6 @@
 "use client";
 
-import { INSTALL_COMMAND, hero } from "@/content/site";
+import { INSTALL_COMMAND, WRAPPED_SIGN_IN, hero } from "@/content/site";
 import { ButtonLink, buttonStyles } from "@/components/ui/Button";
 import { CopyCommand } from "@/components/ui/CopyCommand";
 import { useSession } from "@/lib/auth/useSession";
@@ -17,7 +17,7 @@ export function HeroCta() {
       {signedIn ? (
         <CopyCommand command={INSTALL_COMMAND} />
       ) : (
-        <ButtonLink href="/sign-in?next=%2Fdashboard" variant="primary" prefetch={false}>
+        <ButtonLink href={WRAPPED_SIGN_IN} variant="primary" prefetch={false}>
           {hero.signIn}
         </ButtonLink>
       )}

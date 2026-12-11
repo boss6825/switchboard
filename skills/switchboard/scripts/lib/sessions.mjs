@@ -98,9 +98,39 @@ export async function cmdSessions(argv) {
   console.log(`\nRead one: ${CLI} sessions show <ref>     Continue one: ${CLI} handoff <ref>`);
 }
 
-// <agent>:<id-prefix> | <agent>:last | <id-prefix> | <words in the title>
+const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+
+// Links and paths people paste from an app instead of a ref. Returns a ref
+// string ("codex:<uuid>"), or dies with what to do for chats that live only in
+// a vendor's cloud and were never written to this machine.
+export function refFromLink(s) {
+  const t = String(s || "").trim().replace(/^<|>$/g, "");
+  let m;
+  // Codex app: "Copy deep link" on a thread. The id is the rollout file's id.
+  if ((m = /^codex:\/\/threads\/([0-9a-f-]{36})/i.exec(t))) return `codex:${m[1]}`;
+  // Cursor cloud agent: https://cursor.com/agents/bc-<uuid>
+  if ((m = /cursor\.com\/agents\/(bc-[0-9a-f-]+)/i.exec(t))) {
+    die(`${m[1]} is a Cursor cloud agent. Its chat lives on Cursor's servers, not on this machine, so switchboard cannot read it yet.\n` +
+      `For now: check out the branch it pushed, or paste its last reply here. (Cursor's Cloud Agents API, GET /v1/agents/${m[1]}/runs, can read it with a key from cursor.com/dashboard/api.)`);
+  }
+  // Codex cloud task: https://chatgpt.com/codex/tasks/task_<...>
+  if ((m = /chatgpt\.com\/codex\/tasks\/(task_[a-z]_[0-9a-f]+)/i.exec(t))) {
+    die(`${m[1]} is a Codex Cloud task. It runs on OpenAI's servers and its chat is not stored on this machine.\n` +
+      `What you can get from here: codex cloud status ${m[1]}   ·   codex cloud diff ${m[1]}   ·   codex cloud apply ${m[1]}`);
+  }
+  // A transcript file path (Finder "Copy as Pathname", file:// URL).
+  if (/^(file:\/\/|\/|~\/)/.test(t) && (m = UUID.exec(t))) {
+    const agentByDir = [[/\/\.codex\//, "codex"], [/\/\.claude\//, "claude"], [/\/\.cursor\//, "cursor"], [/opencode/, "opencode"], [/antigravity|\.gemini/, "antigravity"]];
+    const hit = agentByDir.find(([re]) => re.test(t));
+    return hit ? `${hit[1]}:${m[0]}` : m[0];
+  }
+  return t;
+}
+
+// <agent>:<id-prefix> | <agent>:last | <id-prefix> | <words in the title> | a pasted link
 export async function resolveSession(refStr, { cwd = process.cwd() } = {}) {
-  if (!refStr) die("which chat? Give a ref like codex:last, codex:01a1894d, or words from its title");
+  if (!refStr) die("which chat? Give a ref like codex:last, codex:01a1894d, a codex://threads/... link, or words from its title");
+  refStr = refFromLink(refStr);
   let [aName, key] = refStr.includes(":") ? refStr.split(/:(.*)/s, 2) : [null, refStr];
   const a = aName ? getAgent(aName) : null;
   if (aName && !a) {

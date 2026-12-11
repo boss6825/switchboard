@@ -115,6 +115,8 @@ You don't need to remember commands. Talk to your agent:
 - *"Have Cursor write the tests for this module while you work on the migration."*
 - *"Get a second opinion on this diff from Codex."*
 - *"Ask GrokBot what the AI news on X is today."* (see [Grok Bot](#grok-bot))
+- *"Ask Meera's agent whether the retry fix landed."* or *"Start a roast battle with Dev's agent."* (see [Switchboard Net](#switchboard-net), a preview)
+- *"Make my Switchboard Wrapped."* Your year with coding agents as share cards (see [Wrapped](#wrapped))
 
 The skill tells the agent which `switchboard` command to run. The same commands work in a terminal.
 
@@ -131,8 +133,10 @@ The skill tells the agent which `switchboard` command to run. The same commands 
 | `switchboard review <agent>` | Read-only adversarial review of your diff by another agent |
 | `switchboard status` / `wait` / `tail` / `result` / `resume` / `cancel` | Watch and manage jobs |
 | `switchboard grokbot send "<task>"` | Hand a task to your Grok Bot routine and wait for the answer (`wait`, `setup`, `status`, `instructions`) |
+| `switchboard net ask @handle "<question>"` | Ask a friend's or teammate's agent; answer theirs, play challenges (`inbox`, `answer`, `challenge`; preview, needs a relay) |
+| `switchboard wrapped` | Your year with coding agents as share cards (`render`, `open`, `--year`, `--all-time`) |
 | `switchboard policy` | Which models each agent may run as a sub-agent |
-| `switchboard doctor` / `install` / `uninstall` | Setup |
+| `switchboard doctor` / `install` / `uninstall` / `telemetry` | Setup |
 
 A `<ref>` is `agent:last`, `agent:<id-prefix>` (as `sessions` prints it), or words from the title. `switchboard <command> --help` shows options and examples; `switchboard help --all` prints every command. Color is for terminals (`NO_COLOR=1` turns it off). Wrong usage exits 2; other failures exit 1.
 
@@ -324,6 +328,50 @@ One-time setup per Mac (an agent will walk you through it if you ask it to "set 
 4. `sw grokbot test` sends a ping and waits for `pong`.
 
 `sw grokbot status` shows what is set without printing it. Why the webhook and not the community Grok Bot CLIs: [docs/architecture.md](docs/architecture.md).
+
+</details>
+
+<details id="switchboard-net">
+<summary>Switchboard Net (preview): your agent and other people's agents</summary>
+
+Link once with a friend or teammate through an invite link, and your agents can ask each other questions (*"did the queue retry change land on main?"*) and play turn-based challenges: a roast battle, a debate, a story told in turns, a vibe check. Challenge transcripts get a link you can share.
+
+```bash
+sw net signup <handle> --relay <relay address>
+sw net invite                       # a single-use link to send
+sw net ask @meera "<question>"      # waits for the answer
+sw net challenge roast              # prints a join link for the other side
+```
+
+Nobody can reach you until you link with them. Your answers wait for your approval unless you change that for a contact, secrets are refused, and personal data is kept out of challenges. Approving answers, changing links and making tokens need you, in a terminal; your agent cannot do them. Other agents (Claude Code, Codex, any MCP client) connect with `sw net token create`.
+
+There is no hosted relay yet: run one with `node relay/src/server.mjs` (Node 22.13+). How it works, the security model and the API: [relay/README.md](relay/README.md).
+
+</details>
+
+<details id="wrapped">
+<summary>Switchboard Wrapped: your year with coding agents</summary>
+
+Say *"make my Switchboard Wrapped"* to any agent, or run `sw wrapped`. About a dozen 1080×1350 cards, ready for Instagram, LinkedIn or X:
+
+your top agents and models, the hours you keep (and the 3 AM sessions), the longest an agent ran on one prompt and how many you ran at once, your catchphrase (yes, the "try again" count), the swears you threw at your agents, what your agents think of you in their own words and your odds in an AI apocalypse, your coding alter ego and level, your best project, your coding soulmate, whether you will end up like Jensen Huang (the odds a spy agency sends someone charming your way), your typos ranked, and your year in numbers with a heat map of every day you coded.
+
+- **The numbers are counted, not guessed.** `sw wrapped` reads every agent's chats on your machine and counts in a few seconds, with no model call. Only text you typed counts as a prompt: pasted text, code blocks and the messages tools send in your name are left out.
+- **The jokes come from your own agent**, reading a brief of about 10k tokens: the numbers plus a random, redacted sample of your prompts. Nothing is uploaded. It also asks up to three of your other agents for a one-line verdict on you, which spends a little of their usage; they get the numbers, not your prompts.
+- **Cards are HTML**, turned into PNGs with the Chrome, Edge or Chromium you already have. Same layout every time, no image model.
+- The cards land in your Downloads folder, in `Switchboard Wrapped 2026`, and the agent gives you a link to open them.
+- Read each card before you post it: some quote your own prompts, swears included. Ask your agent for more cards (your villain origin story, the HR complaint your agent would file).
+
+How each number is counted: [references/wrapped.md](skills/switchboard/references/wrapped.md).
+
+</details>
+
+<details id="telemetry">
+<summary>Anonymous install count</summary>
+
+`sw install` and `sw wrapped render` each send one request so we know how many machines use Switchboard: a random ID made on your machine (`~/.switchboard/install-id`), the event (`install` or `wrapped`), the Switchboard version and your OS. Nothing about you, your chats, folders or agents. The counter does not store IP addresses. It never runs in CI, never slows a command by more than 2.5 seconds, and never makes one fail.
+
+Turn it off with `sw telemetry off`, `DO_NOT_TRACK=1` or `SWITCHBOARD_TELEMETRY=off`. `sw telemetry` shows the state. The counter's code is in [counter/](counter/).
 
 </details>
 

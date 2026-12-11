@@ -11,7 +11,7 @@ export const contentType = "image/png";
 export default async function OpengraphImage() {
   const mascot = await readFile(join(process.cwd(), "app/_assets/mascot.png"));
   const src = `data:image/png;base64,${mascot.toString("base64")}`;
-  const { before, middle, emphasis, after } = hero.headline;
+  const { before, emphasis, after } = hero.headline;
   return new ImageResponse(
     <div
       style={{
@@ -29,7 +29,7 @@ export default async function OpengraphImage() {
       <div
         style={{
           marginTop: 36,
-          fontSize: 64,
+          fontSize: 54,
           fontWeight: 600,
           letterSpacing: -2,
           textAlign: "center",
@@ -40,7 +40,7 @@ export default async function OpengraphImage() {
       >
         <span>{before}</span>
         <span>
-          {middle}&nbsp;<span style={{ color: "#1db954", fontStyle: "italic" }}>{emphasis}</span>&nbsp;{after}
+          <span style={{ color: "#1db954", fontStyle: "italic" }}>{emphasis}</span>&nbsp;{after}
         </span>
       </div>
       <div style={{ marginTop: 28, fontSize: 28, color: "#929292" }}>{site.name}</div>

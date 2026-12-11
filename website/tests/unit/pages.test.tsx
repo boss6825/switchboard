@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import PrivacyPage from "@/app/(marketing)/privacy/page";
 import StatsPage from "@/app/(marketing)/stats/page";
@@ -27,18 +27,18 @@ vi.mock("next/navigation", () => ({
 beforeEach(() => auth.forget());
 
 describe("landing page sections", () => {
-  it("hero: one h1 with the serif 'talk', the subtitle and both buttons", async () => {
+  it("hero: one h1 with the serif 'Never', the subtitle and both buttons", async () => {
     stubMatchMedia((q) => q === "all" || q.includes("reduced-motion"));
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
     render(<Hero />);
     const h1 = screen.getByRole("heading", { level: 1 });
-    expect(h1).toHaveTextContent("Make your coding agents talk to each other.");
-    expect(h1.querySelector("em")).toHaveTextContent("talk");
+    expect(h1).toHaveTextContent("Connect your coding agents to each other. Never hit a usage limit.");
+    expect(h1.querySelector("em")).toHaveTextContent("Never");
     expect(screen.getByText(hero.subtitle)).toBeInTheDocument();
     expect(screen.getByAltText(hero.mascotAlt)).toBeInTheDocument();
     expect(await screen.findByRole("link", { name: hero.signIn })).toHaveAttribute(
       "href",
-      "/sign-in?next=%2Fdashboard",
+      "/sign-in?next=%2Fwrapped",
     );
   });
 
@@ -57,22 +57,20 @@ describe("landing page sections", () => {
     expect(screen.getByText(wrapped.sayPhrase)).toBeInTheDocument();
   });
 
-  it("wrapped CTA: sign in when signed out, the account when signed in", async () => {
+  it("wrapped CTA: sign in when signed out, the preview when signed in", async () => {
     const signedOut = render(<Wrapped />);
     expect(await screen.findByRole("link", { name: wrapped.cta })).toHaveAttribute(
       "href",
-      "/sign-in?next=%2Fdashboard",
+      "/sign-in?next=%2Fwrapped",
     );
     signedOut.unmount();
 
     setHint();
     vi.spyOn(api, "account").mockResolvedValue(mockAccount());
     render(<Wrapped />);
-    expect(await screen.findByRole("link", { name: "Open your account" })).toHaveAttribute(
-      "href",
-      "/dashboard",
+    await waitFor(() =>
+      expect(screen.getByRole("link", { name: wrapped.cta })).toHaveAttribute("href", "/wrapped"),
     );
-    expect(screen.queryByRole("link", { name: wrapped.cta })).toBeNull();
   });
 
   it("about: the statement and three numbered columns", () => {
@@ -207,6 +205,7 @@ describe("routes and site files", () => {
     const keys = (source: string) =>
       Object.fromEntries(rules.find((r) => r.source === source)!.headers.map((h) => [h.key, h.value]));
     expect(Object.keys(keys("/:path*"))).toContain("Content-Security-Policy");
+    expect(keys("/wrapped")["Cache-Control"]).toBe("private, no-store, max-age=0");
     expect(keys("/dashboard")["Cache-Control"]).toBe("private, no-store, max-age=0");
     expect(keys("/dashboard/:path*")["Cache-Control"]).toBe("private, no-store, max-age=0");
     expect(keys("/auth/:path*")).toEqual({

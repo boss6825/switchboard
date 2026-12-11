@@ -6,7 +6,7 @@ import styles from "./HeroContent.module.css";
 
 /** The landing hero. Text and mascot render on the server; HeroStage adds the moving parts. */
 export function Hero() {
-  const { before, middle, emphasis, after } = hero.headline;
+  const { before, emphasis, after } = hero.headline;
   return (
     <HeroStage>
       <div className={styles.content}>
@@ -18,14 +18,12 @@ export function Hero() {
             {hero.soon.label}
           </button>
           <div className={styles.soonCard} id="hero-soon" role="tooltip">
-            <strong>{hero.soon.title}</strong>
-            <span>{hero.soon.body}</span>
+            {hero.soon.body}
           </div>
         </div>
         <Mascot />
         <h1 className={styles.title} data-hero-block>
           {before} <br />
-          {middle && `${middle} `}
           <em>{emphasis}</em> {after}
         </h1>
         <p className={styles.sub} data-hero-block>

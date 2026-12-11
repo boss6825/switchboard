@@ -8,6 +8,13 @@
   align-items: flex-start;
 }
 
+.wrap[data-align="stretch"] {
+  align-items: stretch;
+}
+.wrap[data-align="stretch"] .command {
+  justify-content: space-between;
+}
+
 .command {
   display: inline-flex;
   align-items: center;

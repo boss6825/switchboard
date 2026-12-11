@@ -11,7 +11,15 @@ export const FEEDBACK_MS = 2000;
 type State = "idle" | "copied" | "fallback";
 
 /** The install command with a Copy button. Falls back to selecting the text when the clipboard is blocked. */
-export function CopyCommand({ command, align = "center" }: { command: string; align?: "center" | "start" }) {
+export function CopyCommand({
+  command,
+  align = "center",
+  phoneMessage = copyMessages.copiedPhone,
+}: {
+  command: string;
+  align?: "center" | "start" | "stretch";
+  phoneMessage?: string;
+}) {
   const [state, setState] = useState<State>("idle");
   const [phone, setPhone] = useState(false);
   const code = useRef<HTMLElement>(null);
@@ -47,7 +55,7 @@ export function CopyCommand({ command, align = "center" }: { command: string; al
   const message =
     state === "copied"
       ? phone
-        ? copyMessages.copiedPhone
+        ? phoneMessage
         : copyMessages.copiedDesktop
       : state === "fallback"
         ? phone

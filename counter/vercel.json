@@ -1,0 +1,3 @@
+{
+  "rewrites": [{ "source": "/go/:src", "destination": "/api/go?src=:src" }]
+}

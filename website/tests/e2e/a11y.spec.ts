@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { heroReady, hydrated, openAccountDetails, openDashboard } from "./helpers";
+import { heroReady, hydrated, openAccountDetails, openDashboard, signInWithMock } from "./helpers";
 
 // desktop and phone sizes are enough for axe; the other projects repeat them
 test.beforeEach(({}, info) => {
@@ -60,6 +60,12 @@ test("verify page (a used link): no serious or critical violations", async ({ pa
 
 test("dashboard: no serious or critical violations", async ({ page }) => {
   await openDashboard(page);
+  expect(await scan(page)).toEqual([]);
+});
+
+test("Wrapped preview: no serious or critical violations", async ({ page }) => {
+  await signInWithMock(page, "/wrapped");
+  await expect(page.locator("main h1")).toBeVisible();
   expect(await scan(page)).toEqual([]);
 });
 

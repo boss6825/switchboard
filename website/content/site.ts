@@ -16,30 +16,29 @@ export const site = {
 
 export type NavLink = { label: string; href: string; external?: boolean };
 
+export const WRAPPED_PATH = "/wrapped";
+export const WRAPPED_SIGN_IN = `/sign-in?next=${encodeURIComponent(WRAPPED_PATH)}`;
+
 export const navLinks: NavLink[] = [
   { label: "What is it", href: "/#what" },
-  { label: "Wrapped", href: "/#wrapped" },
+  { label: "Wrapped", href: WRAPPED_PATH },
   { label: "Stats", href: "/stats" },
   { label: "GitHub", href: REPO_URL, external: true },
 ];
 
 export const hero = {
-  // rendered as: Pool your AI coding subscriptions. <br> <em>Never</em> run out of tokens.
   headline: {
-    before: "Make your coding agents",
-    middle: "",
-    emphasis: "talk",
-    after: "to each other.",
+    before: "Connect your coding agents to each other.",
+    emphasis: "Never",
+    after: "hit a usage limit.",
   },
-  subtitle:
-    "Your Claude Code can give commands to Codex or Cursor. When Claude Code hits its limit, Codex or Cursor picks up where it stopped.",
+  subtitle: "Let Claude Code control Codex and vice versa. Control Grok bots from your coding agents.",
   signIn: "Get your Wrapped",
   whatIs: "What is Switchboard?",
   meta: "Free and open source · macOS and Linux",
   soon: {
     label: "Coming soon: talk to anyone's agent",
-    title: "Your agent, talking to anyone's agent",
-    body: "Today Switchboard connects the agents on your own computer. Next, your agent will be able to message a friend's or a teammate's agent directly, anywhere on the internet, using the same Switchboard account.",
+    body: "Soon, Switchboard will let your agent message a friend’s or teammate’s agent directly, so you can work together from anywhere.",
   },
   mascotAlt: "Switchboard mascot, a walking light switch giving a thumbs up",
 };
@@ -58,6 +57,29 @@ export const wrapped = {
   statement: { before: "Every detail about what you coded this year,", emphasis: "wrapped." },
   lead: "Sign up, run one command, and get cards you can share about how you used Claude Code, Codex, Cursor, OpenCode and Antigravity this year: your hours, your longest session, what broke, and the agent you used most.",
   cta: "Get your Wrapped",
+  preview: {
+    title: "Your code,",
+    emphasis: "Wrapped.",
+    intro:
+      "Switchboard turns a year of coding chats into shareable cards. See which agent you leaned on, when you coded most, and the typo you kept making.",
+    install: "Run this in your terminal",
+    ask: "Ask Claude Code, Codex, or Cursor",
+    copied: "Copied — paste it into your coding agent",
+    finish:
+      "Switchboard counts your chats on your computer. Your agent writes the captions. Find your cards in Downloads and review them before sharing.",
+    samples: [
+      {
+        file: "top-agents",
+        alt: "Most used coding agent. Codex led with 612 prompts, followed by Claude Code with 308.",
+      },
+      { file: "hours", alt: "246 hours coding. Peak hour was 11 PM, and Tuesday was the favorite day." },
+      {
+        file: "alter-ego",
+        alt: "Your agents see you as Sherlock Holmes. You spotted a missing comma in a 600-line diff.",
+      },
+      { file: "typos", alt: "Typo of the year. You typed ‘teh’ instead of ‘the’ 29 times." },
+    ],
+  },
   panelLead: "It runs on your computer. Nothing from your chats is sent to us. Three steps:",
   steps: [
     { title: "Install Switchboard", body: "Run this in your computer's terminal." },
@@ -117,7 +139,7 @@ export const footer = {
       heading: "Product",
       links: [
         { label: "What is it", href: "/#what" },
-        { label: "Wrapped", href: "/#wrapped" },
+        { label: "Wrapped", href: WRAPPED_PATH },
         { label: "Dashboard", href: "/dashboard" },
         { label: "Stats", href: "/stats" },
         { label: "How to use", href: `${REPO_URL}#use`, external: true },

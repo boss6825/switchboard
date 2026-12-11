@@ -18,6 +18,9 @@ import * as jobs from "./lib/jobs.mjs";
 import { cmdSessions, cmdHandoff } from "./lib/sessions.mjs";
 import { cmdDoctor, cmdInstall, cmdUninstall } from "./lib/install.mjs";
 import { cmdGrokbot } from "./lib/grokbot.mjs";
+import { cmdNet } from "./lib/net.mjs";
+import { cmdWrapped } from "./lib/wrapped.mjs";
+import { cmdTelemetry } from "./lib/telemetry.mjs";
 
 jobs.setScript(fs.realpathSync(fileURLToPath(import.meta.url)));
 
@@ -76,6 +79,9 @@ const COMMANDS = {
   policy: cmdPolicy,
   grokbot: cmdGrokbot,
   grok: cmdGrokbot,
+  net: cmdNet,
+  wrapped: cmdWrapped,
+  telemetry: cmdTelemetry,
   doctor: cmdDoctor,
   install: cmdInstall,
   uninstall: cmdUninstall,

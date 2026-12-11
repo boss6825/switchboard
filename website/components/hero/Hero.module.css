@@ -2,12 +2,12 @@
 .hero {
   scroll-margin-top: var(--nav-h);
   position: relative;
-  height: calc(100svh - var(--nav-h));
-  min-height: 540px;
+  min-height: max(610px, 100svh - var(--nav-h));
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 0 24px 40px;
+  /* Keep the tooltip above the pill inside the clipped animation stage. */
+  padding: 108px 24px 128px;
   overflow: hidden;
 }
 
@@ -96,15 +96,17 @@
 
 /* layout breakpoints: keep in sync with LAYOUT_QUERIES in lib/hero/data.ts */
 @media (max-width: 900px) {
+  .hero {
+    padding-top: 130px;
+  }
   .agents {
     --scale: clamp(0.8px, min(100cqw / 768, 100cqh / 968), 1.15px);
   }
 }
 @media (max-width: 600px) {
   .hero {
-    height: auto;
     min-height: calc(100svh - var(--nav-h));
     /* the agents sit in a zig-zag row below the text */
-    padding: 40px 28px calc(170px + env(safe-area-inset-bottom));
+    padding: 130px 24px calc(170px + env(safe-area-inset-bottom));
   }
 }

@@ -1,0 +1,12 @@
+{
+  "name": "switchboard-counter",
+  "private": true,
+  "type": "module",
+  "description": "Counts Switchboard installs from an anonymous ping. Deployed on Vercel.",
+  "scripts": {
+    "dev": "node dev.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

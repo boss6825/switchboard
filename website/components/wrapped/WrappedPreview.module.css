@@ -1,0 +1,162 @@
+.frame {
+  --column: min(100%, 1232px);
+}
+.layout {
+  display: grid;
+  grid-template-columns: minmax(355px, 1fr) minmax(0, 0.95fr);
+  grid-template-rows: auto auto;
+  column-gap: clamp(36px, 6vw, 96px);
+  row-gap: 32px;
+  align-content: center;
+  min-height: calc(100svh - var(--nav-h) - 128px);
+}
+.intro {
+  align-self: end;
+}
+.intro h1 {
+  font: 500 clamp(52px, 5.7vw, 80px)/1.04 var(--display);
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+}
+.intro em {
+  display: block;
+  font-size: 1.23em;
+  line-height: 1.04;
+}
+.intro p {
+  margin-top: 24px;
+  color: var(--text-dim);
+  font: 400 clamp(16px, 1.25vw, 18px)/1.57 var(--sans);
+  max-width: 45ch;
+  text-wrap: pretty;
+}
+.setup {
+  align-self: start;
+  min-width: 0;
+}
+.setup ol {
+  max-width: 378px;
+  list-style: none;
+  display: grid;
+  gap: 22px;
+}
+.setup li {
+  min-width: 0;
+}
+.setup li > p {
+  font: 500 16px/1.4 var(--display);
+  margin-bottom: 10px;
+}
+.setup > p {
+  margin-top: 26px;
+  max-width: 50ch;
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.deck {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  align-self: center;
+  min-width: 0;
+}
+.stack {
+  display: grid;
+  width: min(88%, 425px, max(315px, 52svh));
+  margin: 24px auto 0;
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.card {
+  grid-area: 1 / 1;
+  width: 100%;
+  height: auto;
+  min-width: 0;
+  border-radius: 3%;
+  box-shadow: 0 4px 25px #0006;
+  pointer-events: none;
+  transition: transform 0.32s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.card[data-depth="0"] {
+  z-index: 3;
+}
+.card[data-depth="1"] {
+  z-index: 2;
+  transform: rotate(7deg) translate(4%, -1%) scale(0.96);
+}
+.card[data-depth="3"] {
+  z-index: 1;
+  transform: rotate(-7deg) translate(-4%, -1%) scale(0.96);
+}
+.card[data-depth="2"] {
+  visibility: hidden;
+  transform: scale(0.94);
+}
+.controls {
+  margin-top: 32px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 22px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-dim);
+}
+.controls button {
+  background: transparent;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  width: var(--tap);
+  height: var(--tap);
+  display: grid;
+  place-items: center;
+  color: var(--text);
+  cursor: pointer;
+}
+.controls svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.controls button:hover,
+.controls button:focus-visible {
+  color: var(--green-bright);
+  border-color: var(--green);
+}
+@media (max-width: 810px) {
+  .layout {
+    display: flex;
+    flex-direction: column;
+    max-width: 500px;
+    margin: auto;
+  }
+  .intro,
+  .setup,
+  .deck {
+    width: 100%;
+  }
+  .intro h1 {
+    font-size: clamp(34px, 8.4vw, 50px);
+  }
+  .intro em {
+    display: inline;
+  }
+  .intro p {
+    margin-top: 16px;
+  }
+  .stack {
+    width: min(84%, 370px);
+    margin-top: 8px;
+  }
+  .controls {
+    margin-top: 24px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    transition: none;
+  }
+}

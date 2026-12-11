@@ -194,3 +194,18 @@ test("OpenCode 2.x session_message rows: quoted prompt cleaned, tools read, book
   assert.match(r.stdout, /model free-model/);
   assert.doesNotMatch(r.stdout, /Install the opencode CLI/);
 });
+
+test("show accepts links pasted from the apps: codex:// deep link, transcript path, cloud links", () => {
+  const s = sandbox();
+  const link = s.run(["sessions", "show", `codex://threads/${IDS.codex}`, "--json"]);
+  assert.equal(link.status, 0, link.stderr);
+  assert.equal(JSON.parse(link.stdout).id, IDS.codex);
+  const file = s.run(["sessions", "show", `/Users/x/.codex/sessions/2026/01/01/rollout-2026-01-01T00-00-00-${IDS.codex}.jsonl`, "--json"]);
+  assert.equal(file.status, 0, file.stderr);
+  const cursorCloud = s.run(["sessions", "show", "https://cursor.com/agents/bc-00000000-0000-0000-0000-000000000001"]);
+  assert.notEqual(cursorCloud.status, 0);
+  assert.match(cursorCloud.stderr, /Cursor cloud agent/);
+  const codexCloud = s.run(["sessions", "show", "https://chatgpt.com/codex/tasks/task_e_0123abcd"]);
+  assert.notEqual(codexCloud.status, 0);
+  assert.match(codexCloud.stderr, /codex cloud status task_e_0123abcd/);
+});

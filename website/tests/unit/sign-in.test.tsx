@@ -216,10 +216,10 @@ describe("back from Google: SignInReturn on the landing page", () => {
 
   it("a new account that started somewhere else goes back there", async () => {
     visit("/?new=1");
-    rememberNext("/#wrapped");
+    rememberNext("/wrapped");
     vi.spyOn(auth, "currentAccount").mockResolvedValue(mockAccount());
     render(<SignInReturn />);
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/#wrapped"));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/wrapped"));
     expect(signInPending()).toBe(false);
   });
 
@@ -256,10 +256,10 @@ describe("back from Google: SignInReturn on the landing page", () => {
 });
 
 describe("hero buttons", () => {
-  it("signed out: Get your Wrapped starts sign-up, then on to the dashboard", async () => {
+  it("signed out: Get your Wrapped starts sign-up, then on to the preview", async () => {
     render(<HeroCta />);
     const link = await screen.findByRole("link", { name: hero.signIn });
-    expect(link).toHaveAttribute("href", "/sign-in?next=%2Fdashboard");
+    expect(link).toHaveAttribute("href", "/sign-in?next=%2Fwrapped");
     expect(screen.getByRole("link", { name: hero.whatIs })).toHaveAttribute("href", "/#what");
     expect(screen.queryByText(INSTALL_COMMAND)).toBeNull();
   });

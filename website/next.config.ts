@@ -34,6 +34,7 @@ const nextConfig: NextConfig = {
       // signed-in pages: never stored by the browser or any cache
       { source: "/dashboard/:path*", headers: noStore },
       { source: "/dashboard", headers: noStore },
+      { source: "/wrapped", headers: noStore },
       // the emailed sign-in link: its token is in the fragment; never cached, never sent as a referrer
       { source: "/auth/:path*", headers: [...noStore, { key: "Referrer-Policy", value: "no-referrer" }] },
     ];

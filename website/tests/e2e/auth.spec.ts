@@ -158,14 +158,16 @@ test.describe("sign in with an emailed link", () => {
   });
 
   test("opened in a new tab, as from an email client, it still finds ?next=", async ({ page, context }) => {
-    await page.goto("/sign-in?next=%2F%23wrapped");
+    await page.goto("/wrapped");
+    await expect(page).toHaveURL(/\/sign-in\?next=%2Fwrapped$/);
     await hydrated(page, "form");
     await page.getByLabel("Email me a sign-in link").fill("dev@example.com");
     await page.getByRole("button", { name: "Send link" }).click();
     const href = await page.getByTestId("mock-link").getAttribute("href");
     const tab = await context.newPage();
     await tab.goto(href!);
-    await expect(tab).toHaveURL(/\/#wrapped$/);
+    await expect(tab).toHaveURL(/\/wrapped$/);
+    await expect(tab.getByRole("heading", { name: "Your code, Wrapped." })).toBeVisible();
     await tab.close();
   });
 

@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Switchboard: how many machines it runs on</title>
+<meta name="description" content="A live count of the machines Switchboard is installed on, from an anonymous ping.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;900&family=Instrument+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --blue: #2335E8; --amber: #FFC21A; --pink: #FF6FB5; --red: #F0412B;
+    --green: #00C389; --bakelite: #24130B; --lilac: #ECE8FF; --night: #101C7A;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    min-height: 100vh; background: var(--bakelite); color: var(--lilac);
+    font: 400 18px/1.5 "Instrument Sans", system-ui, sans-serif;
+    display: flex; justify-content: center; padding: 48px 20px 64px;
+  }
+  main { width: min(980px, 100%); }
+  a { color: var(--amber); }
+  a:focus-visible, button:focus-visible { outline: 3px solid var(--amber); outline-offset: 3px; }
+
+  .brand { display: flex; align-items: center; gap: 12px; font: 900 22px/1 "Big Shoulders Display"; letter-spacing: .02em; }
+  .brand .jack { width: 18px; height: 18px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 0 4px #3a2418, 0 0 18px var(--amber); }
+
+  h1 { font: 900 clamp(44px, 8vw, 92px)/.92 "Big Shoulders Display"; margin: 40px 0 28px; color: #fff; max-width: 14ch; }
+
+  /* The call meter: telephone exchanges counted each subscriber's calls on a
+     row of mechanical number wheels. This one counts machines. */
+  .meter {
+    display: inline-flex; gap: 6px; padding: 18px; border-radius: 14px;
+    background: #140a05; box-shadow: inset 0 2px 0 #00000080, 0 1px 0 #ffffff14;
+  }
+  .wheel {
+    width: clamp(46px, 10vw, 92px); height: clamp(70px, 15vw, 136px); overflow: hidden; border-radius: 6px;
+    background: linear-gradient(#e9e2cf, #fffaf0 45%, #fffaf0 55%, #d8cfb8);
+    box-shadow: inset 0 6px 10px #00000055, inset 0 -6px 10px #00000055;
+  }
+  .wheel .strip { display: flex; flex-direction: column; transition: transform 1.6s cubic-bezier(.2, .8, .2, 1); }
+  .wheel span {
+    height: clamp(70px, 15vw, 136px); display: grid; place-items: center;
+    font: 900 clamp(52px, 11vw, 104px)/1 "Big Shoulders Display"; color: var(--bakelite);
+  }
+  .label { margin: 14px 0 0; font-size: 20px; color: #fff; }
+  .label b { color: var(--amber); font-weight: 600; }
+
+  .board { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; margin-top: 44px; }
+  .cell { background: #321c10; border-radius: 12px; padding: 18px 18px 16px; }
+  .cell .n { font: 900 46px/1 "Big Shoulders Display"; color: #fff; }
+  .cell p { margin: 6px 0 0; font-size: 15px; color: #e5d9c7; }
+
+  .days { margin-top: 44px; }
+  .days h2 { font: 700 26px/1.1 "Big Shoulders Display"; margin: 0 0 14px; color: #fff; }
+  .lamps { display: grid; grid-template-columns: repeat(30, 1fr); gap: 6px; }
+  .lamp { aspect-ratio: 1; border-radius: 50%; background: #3a2418; box-shadow: inset 0 2px 3px #0008; position: relative; }
+  .lamp.lit { background: var(--amber); box-shadow: 0 0 calc(var(--g) * 16px) var(--amber), inset 0 -2px 3px #0003; }
+  .lamp.today { outline: 2px solid var(--lilac); outline-offset: 2px; }
+  .axis { display: flex; justify-content: space-between; font-size: 13px; color: #cbbca6; margin-top: 8px; }
+
+  .from { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; max-width: 560px; }
+  .from li { display: grid; grid-template-columns: 1fr auto; gap: 12px; font-size: 17px; padding-bottom: 8px; border-bottom: 1px solid #ffffff14; }
+  .from b { font-weight: 600; color: #fff; }
+  .note { margin-top: 48px; padding-top: 20px; border-top: 1px solid #ffffff1f; font-size: 15px; color: #d9ccb9; max-width: 64ch; }
+  .note code { font-size: 14px; background: #ffffff12; padding: 1px 6px; border-radius: 4px; color: #fff; }
+  .status { font-size: 14px; color: #cbbca6; margin-top: 10px; }
+  .status.warn { color: var(--amber); }
+
+  @media (max-width: 560px) {
+    .lamps { gap: 3px; }
+    body { padding-top: 28px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .wheel .strip { transition: none; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <div class="brand"><span class="jack" aria-hidden="true"></span> Switchboard</div>
+
+  <h1>Plugged in on this many machines</h1>
+
+  <div class="meter" id="meter" role="img" aria-label="Loading the count"></div>
+  <p class="label" id="label">Counting…</p>
+
+  <section class="board" aria-label="Other counts">
+    <div class="cell"><div class="n" id="wrapped">–</div><p>machines made a Switchboard Wrapped</p></div>
+    <div class="cell"><div class="n" id="runs">–</div><p>Wrapped runs in all</p></div>
+    <div class="cell"><div class="n" id="npm">–</div><p>npm downloads in the last year</p></div>
+    <div class="cell"><div class="n" id="os">–</div><p id="osLabel">by operating system</p></div>
+  </section>
+
+  <section class="days">
+    <h2>New machines, last 30 days</h2>
+    <div class="lamps" id="lamps" role="img" aria-label="New machines per day"></div>
+    <div class="axis"><span id="from"></span><span>today</span></div>
+  </section>
+
+  <section class="days" aria-label="Where people come from">
+    <h2>Where people come from</h2>
+    <ol class="from" id="sources"><li>No visits counted yet.</li></ol>
+  </section>
+
+  <div class="note">
+    <p>How this is counted: when you install Switchboard or make a Wrapped, the CLI sends one request with a random ID made on your machine, the event name, the Switchboard version and your OS. Nothing about you or your chats. Your IP address is not stored.</p>
+    <p>Turn it off with <code>sw telemetry off</code>, or set <code>DO_NOT_TRACK=1</code>. Get Switchboard: <code>npx switchboard-pro install</code>. Source on <a href="https://github.com/boss6825/switchboard">GitHub</a>.</p>
+    <p class="status" id="status"></p>
+  </div>
+</main>
+
+<script>
+  const fmt = (n) => Number(n).toLocaleString("en-US");
+  const OS = { darwin: "macOS", linux: "Linux", win32: "Windows" };
+
+  function meter(n) {
+    const box = document.getElementById("meter");
+    const digits = String(n).padStart(4, "0").split("");
+    box.setAttribute("aria-label", `${fmt(n)} machines`);
+    if (box.children.length !== digits.length) {
+      box.innerHTML = digits.map(() => `<div class="wheel"><div class="strip">${[0,1,2,3,4,5,6,7,8,9].map((d) => `<span>${d}</span>`).join("")}</div></div>`).join("");
+    }
+    // Roll after the first paint so the wheels visibly turn.
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      [...box.querySelectorAll(".wheel .strip")].forEach((strip, i) => {
+        strip.style.transform = `translateY(-${Number(digits[i]) * 10}%)`;
+      });
+    }));
+  }
+
+  function lamps(byDay) {
+    const box = document.getElementById("lamps");
+    const days = [];
+    for (let i = 29; i >= 0; i--) days.push(new Date(Date.now() - i * 86400000).toISOString().slice(0, 10));
+    const max = Math.max(1, ...days.map((d) => byDay[d] || 0));
+    box.innerHTML = days.map((d, i) => {
+      const v = byDay[d] || 0;
+      const g = v ? Math.max(0.25, Math.sqrt(v / max)) : 0;
+      return `<span class="lamp${v ? " lit" : ""}${i === 29 ? " today" : ""}" style="--g:${g.toFixed(2)}" title="${d}: ${v} new"></span>`;
+    }).join("");
+    document.getElementById("from").textContent = days[0];
+    const sum = days.reduce((t, d) => t + (byDay[d] || 0), 0);
+    box.setAttribute("aria-label", `${fmt(sum)} new machines in the last 30 days, ${fmt(byDay[days[29]] || 0)} today`);
+  }
+
+  async function load() {
+    const status = document.getElementById("status");
+    try {
+      const r = await fetch("/api/stats", { cache: "no-store" });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const s = await r.json();
+      meter(s.machines);
+      document.getElementById("label").innerHTML = `<b>${fmt(s.machines)}</b> ${s.machines === 1 ? "machine has" : "machines have"} installed Switchboard and kept the count on.`;
+      document.getElementById("wrapped").textContent = fmt(s.wrapped.machines);
+      document.getElementById("runs").textContent = fmt(s.wrapped.runs);
+      document.getElementById("npm").textContent = s.npmDownloadsLastYear == null ? "n/a" : fmt(s.npmDownloadsLastYear);
+      const os = Object.entries(s.os || {}).sort((a, b) => b[1] - a[1]);
+      const total = os.reduce((t, [, v]) => t + v, 0);
+      if (total) {
+        const [name, v] = os[0];
+        document.getElementById("os").textContent = `${Math.round((100 * v) / total)}%`;
+        document.getElementById("osLabel").textContent = `on ${OS[name] || name}` + (os[1] ? `, then ${OS[os[1][0]] || os[1][0]}` : "");
+      }
+      lamps(s.newMachinesByDay || {});
+      const merged = new Map();
+      const add = (list, how) => (list || []).forEach(({ name, n }) => merged.set(`${name}|${how}`, { name, how, n }));
+      add(s.sources?.clicks, "link");
+      add(s.sources?.referrers, "site");
+      const rows = [...merged.values()].filter((x) => x.name !== "direct").sort((a, b) => b.n - a.n).slice(0, 8);
+      if (rows.length) document.getElementById("sources").innerHTML = rows.map((x) => `<li><span><b>${x.name.replace(/[<>&"]/g, "")}</b> ${x.how === "link" ? "(shared link)" : ""}</span><span>${fmt(x.n)}</span></li>`).join("");
+      status.className = s.persistent ? "status" : "status warn";
+      status.textContent = s.persistent
+        ? `Updated ${new Date(s.at).toLocaleTimeString()}. Refreshes every minute.`
+        : "Running without a database: these numbers reset when the server restarts.";
+    } catch (e) {
+      status.className = "status warn";
+      status.textContent = `Could not load the count (${e.message}). Trying again in a minute.`;
+    }
+  }
+  // Count this visit and where it came from: ?src= or utm_source, and the referring site.
+  const q = new URLSearchParams(location.search);
+  fetch(`/api/go?to=none&src=${encodeURIComponent(q.get("src") || q.get("utm_source") || "direct")}&ref=${encodeURIComponent(document.referrer)}`).catch(() => {});
+  load();
+  setInterval(load, 60000);
+</script>
+</body>
+</html>

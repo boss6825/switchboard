@@ -10,6 +10,7 @@ import { describePolicy } from "./policy.mjs";
 import { SB_HOME, VERSION, SPEND, loadConfig, setSpend } from "./config.mjs";
 import { home, which, realPath, exists, isDir, tilde, parseArgs, readJSON, writeJSON, die, table, cmdTarget, CLI } from "./util.mjs";
 import { dim, status as paintStatus } from "./ui.mjs";
+import { ping, telemetryOff, COUNTER_URL } from "./telemetry.mjs";
 
 const SKILL = "switchboard";
 const MARKER = ".switchboard-install.json";
@@ -220,7 +221,7 @@ function isSwitchboard(found) {
   return isOurShim(found) || path.basename(cmdTarget(found) || "") === "switchboard.mjs";
 }
 
-export function cmdInstall(argv) {
+export async function cmdInstall(argv) {
   const o = parseArgs(argv, { agents: "value", "dry-run": "bool", force: "bool", "no-shim": "bool", spend: "value" });
   if (o.spend && !SPEND.includes(o.spend)) die(`--spend must be one of: ${SPEND.join(", ")}`);
   const only = o.agents ? o.agents.split(",").map((n) => (getAgent(n.trim()) || die(`unknown agent "${n}"`)).name) : null;
@@ -316,6 +317,9 @@ export function cmdInstall(argv) {
   }
   console.log(`- Restart open agent sessions so they load the new skill.`);
   console.log(`- Next: ${run} doctor   (checks each CLI's login and shows the model policy)`);
+  console.log(`- New: ${run} wrapped   (your year with coding agents as share cards)`);
+  if (COUNTER_URL && !telemetryOff()) console.log(`- Switchboard counts installs anonymously (a random id, the version and the OS; nothing else). Turn off: ${run} telemetry off`);
+  await ping("install");
 }
 
 export function cmdUninstall(argv) {
