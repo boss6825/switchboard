@@ -155,8 +155,8 @@ deploy/aws/env.sh push                                    # copy to the host and
 
 Other secrets: the RDS master password is in Secrets Manager (RDS rotates it; only for admin
 work). The GitHub secret `VERCEL_DEPLOY_HOOK` is an environment secret of `production`. There is no
-Google client secret anywhere: the site uses Google Identity Services, which hands the browser an
-ID token that the relay checks against Google's public keys.
+Google client secret anywhere: Google Identity Services hands over an ID token, which the relay
+checks against Google's public keys (signature, issuer, audience, expiry, verified email).
 
 No secret is in git, in a workflow log, or was typed into a web form.
 
@@ -218,8 +218,19 @@ is closed to everyone.
   `main`. It was created with the Vercel CLI and piped into `gh secret set`, so it was never shown.
 - **Google sign-in setup.** External audience, published to production, scopes `openid`, `email`,
   `profile` only (no verification needed for these). Authorised domain `scafffold.com`; JavaScript
-  origins `https://switchboard.scafffold.com`, `http://localhost:3000`, `http://localhost`. No
-  redirect URIs, no client secret in use.
+  origins `https://switchboard.scafffold.com`, `http://localhost:3000`, `http://localhost`;
+  redirect URIs `https://api.switchboard.scafffold.com/auth/google` and
+  `http://localhost:8787/auth/google`. No client secret in use.
+- **Google sign-in by redirect, not popup.** The popup button goes through Chrome's FedCM dialog
+  and popups, which fail in the in-app browsers of X and LinkedIn, where launch traffic comes from.
+  In redirect mode the whole page goes to Google, and Google posts the ID token to the relay's
+  `POST /auth/google` (outside `/v1`, because `/v1` refuses foreign origins). The relay sets the
+  session cookie and sends the browser back to the site, or to `/?signin_error=<code>`.
+- **A nonce, not the Origin header, guards that post.** Google's form arrives with `Origin: null`,
+  which any page can send. Before going to Google the site sets a random nonce in a cookie
+  (`sb_gnonce`, `Domain=switchboard.scafffold.com`, so the API subdomain receives it; 15 minutes)
+  and asks Google to put the same nonce in the ID token. The relay signs in only when they match,
+  so another site cannot post its own token and sign a visitor in to the wrong account.
 
 ## Known limits and follow-ups
 

@@ -137,7 +137,8 @@ write that rides on the cookie must carry the site's `Origin`.
 | Route | What it does |
 |---|---|
 | `GET /v1/auth/config` | The Google client id and whether email sign-in is on |
-| `POST /v1/auth/google` `{ credential }` | Sign in with the ID token from Google Identity Services. No client secret: the relay checks Google's signature, issuer, audience and expiry |
+| `POST /v1/auth/google` `{ credential }` | Sign in with the ID token from Google Identity Services (popup mode). No client secret: the relay checks Google's signature, issuer, audience and expiry |
+| `POST /auth/google` (form: `credential`) | Redirect mode, what the site uses: Google's page posts the ID token here. Signs in only if the token's `nonce` matches the `sb_gnonce` cookie the site set, then redirects to `SITE_URL/` (`?new=1` for a new account, `?signin_error=<code>` on failure) |
 | `POST /v1/auth/email/start` `{ email }` | Email a single-use link, valid 15 minutes, to `SITE_URL/auth/verify#token=...` |
 | `POST /v1/auth/email/verify` `{ token }` | Sign in with that token |
 | `POST /v1/auth/logout` | End this session |
