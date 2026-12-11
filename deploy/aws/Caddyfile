@@ -1,0 +1,15 @@
+# TLS for the API (Let's Encrypt, renewed by Caddy) in front of the relay on 127.0.0.1:8787.
+api.switchboard.scafffold.com {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:8787 {
+		# While a new relay container starts, hold requests for up to 15s instead of failing them.
+		lb_try_duration 15s
+		lb_try_interval 250ms
+		# Long polls: pass bytes through as they come.
+		flush_interval -1
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+}

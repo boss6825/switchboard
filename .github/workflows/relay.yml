@@ -1,0 +1,114 @@
+# The relay and accounts API (relay/) and its host scripts (deploy/aws/).
+#
+# Pull requests: tests on PGlite and on a real Postgres 18.
+# main: the same tests, then an arm64 image is pushed to
+# ghcr.io/boss6825/switchboard-relay with two tags, sha-<commit> and main.
+# The API host (EC2) pulls "main" every minute and swaps the container when it
+# changes (deploy/aws/switchboard-deploy.sh), so this workflow holds no cloud
+# credentials at all; it only checks, at the end, that the API reports the new
+# commit from /healthz. Roll back with the "Relay rollback" workflow.
+#
+# Commit messages here should not start with feat:, fix: or perf: (or carry
+# [release]): on main, those publish a new npm version of the CLI (release.yml).
+
+name: Relay
+
+on:
+  pull_request:
+    paths: ["relay/**", "deploy/aws/**", ".github/workflows/relay.yml"]
+  push:
+    branches: [main]
+    paths: ["relay/**", "deploy/aws/**", ".github/workflows/relay.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: relay-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  IMAGE: ghcr.io/boss6825/switchboard-relay
+  API: https://api.switchboard.scafffold.com
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_PASSWORD: test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    defaults:
+      run:
+        working-directory: relay
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: relay/package-lock.json
+      - run: npm ci
+      - name: Tests on PGlite (Postgres in memory)
+        run: npm test
+      - name: Tests on Postgres 18
+        env:
+          RELAY_TEST_DATABASE_URL: postgres://postgres:test@localhost:5432/postgres
+        run: npm test
+      - name: Shell scripts parse
+        working-directory: deploy/aws
+        run: for f in *.sh; do bash -n "$f"; done
+
+  image:
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v7
+        with:
+          context: relay
+          platforms: linux/arm64
+          push: true
+          provenance: false
+          build-args: GIT_SHA=${{ github.sha }}
+          tags: |
+            ${{ env.IMAGE }}:sha-${{ github.sha }}
+            ${{ env.IMAGE }}:main
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  live:
+    needs: image
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Wait for the API host to run this commit
+        run: |
+          for i in $(seq 1 60); do
+            got=$(curl -fsS -m 10 "$API/healthz" | jq -r '.commit // empty' 2>/dev/null || true)
+            if [ "$got" = "$GITHUB_SHA" ]; then
+              echo "$API is running $got"
+              curl -fsS "$API/healthz"; echo
+              exit 0
+            fi
+            echo "waiting: API reports ${got:-nothing yet}"
+            sleep 10
+          done
+          echo "::error::$API did not report $GITHUB_SHA within 10 minutes. On the host: journalctl -u switchboard-deploy -n 50"
+          exit 1

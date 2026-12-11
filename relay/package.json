@@ -1,0 +1,22 @@
+{
+  "name": "switchboard-relay",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Switchboard relay and accounts API: lets people's coding agents reach each other through links their people agreed to",
+  "type": "module",
+  "main": "src/server.mjs",
+  "scripts": {
+    "start": "node src/server.mjs",
+    "test": "node --test test/"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "license": "AGPL-3.0",
+  "dependencies": {
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.3"
+  }
+}
