@@ -28,8 +28,10 @@ fi
 NEW=$(docker image inspect -f '{{.Id}}' "$REPO:$CHANNEL")
 CUR=$(docker inspect -f '{{.Image}}' relay 2>/dev/null || true)
 RUNNING=$(docker inspect -f '{{.State.Running}}' relay 2>/dev/null || echo false)
-[ "$NEW" = "$CUR" ] && [ "$RUNNING" = true ] && exit 0
-if [ "$NEW" != "$CUR" ] && grep -qx "$NEW" "$STATE/bad" 2>/dev/null; then exit 0; fi
+FORCE=0
+[ "${1:-}" = "--force" ] && FORCE=1   # recreate even if the image is the same (after a settings change)
+[ "$FORCE" = 0 ] && [ "$NEW" = "$CUR" ] && [ "$RUNNING" = true ] && exit 0
+if [ "$FORCE" = 0 ] && [ "$NEW" != "$CUR" ] && grep -qx "$NEW" "$STATE/bad" 2>/dev/null; then exit 0; fi
 
 COMMIT=$(docker image inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$NEW" 2>/dev/null || true)
 echo "deploying $CHANNEL ${COMMIT:0:7} ($NEW)"
