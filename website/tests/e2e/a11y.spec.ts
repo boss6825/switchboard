@@ -11,6 +11,16 @@ test.beforeEach(({}, info) => {
 });
 
 const scan = async (page: import("@playwright/test").Page) => {
+  // let one-off animations finish (the install command fades in), so axe sees the final colours;
+  // looping ones (the mascot bob, the cord's dashes, loading shimmer) never finish and are skipped
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+        .map((a) => a.finished.catch(() => undefined)),
+    ),
+  );
   const results = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
     .analyze();
