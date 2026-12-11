@@ -21,3 +21,47 @@ export function safeNext(value: string | null | undefined, fallback = DEFAULT_AF
     return fallback;
   }
 }
+
+// Google sign-in leaves the site (Google posts to the relay, the relay sends the browser to "/"),
+// and the emailed link opens in a new tab, so ?next= can't ride along. It waits in localStorage
+// instead, for at most 20 minutes, and is checked again with safeNext when it is used.
+const PENDING_KEY = "sb_after_sign_in";
+const PENDING_MS = 20 * 60 * 1000;
+
+type Pending = { next: string; at: number };
+
+function storage(): Storage | null {
+  try {
+    return typeof window === "undefined" ? null : window.localStorage;
+  } catch {
+    return null; // storage blocked (some private modes)
+  }
+}
+
+/** Remembers where to go once the sign-in that is starting now finishes. */
+export function rememberNext(next: string, now = Date.now()) {
+  storage()?.setItem(PENDING_KEY, JSON.stringify({ next: safeNext(next), at: now } satisfies Pending));
+}
+
+/** True while a sign-in started from this browser in the last 20 minutes. */
+export function signInPending(now = Date.now()): boolean {
+  return readPending(now) !== null;
+}
+
+/** Where to go after a finished sign-in, once: the remembered path, or the fallback. */
+export function takeNext(fallback = DEFAULT_AFTER_SIGN_IN, now = Date.now()): string {
+  const pending = readPending(now);
+  storage()?.removeItem(PENDING_KEY);
+  return pending ? safeNext(pending.next, fallback) : fallback;
+}
+
+function readPending(now: number): Pending | null {
+  try {
+    const value = JSON.parse(storage()?.getItem(PENDING_KEY) ?? "null") as Partial<Pending> | null;
+    if (!value || typeof value.next !== "string" || typeof value.at !== "number") return null;
+    if (now - value.at > PENDING_MS || value.at > now + 60_000) return null;
+    return { next: value.next, at: value.at };
+  } catch {
+    return null;
+  }
+}

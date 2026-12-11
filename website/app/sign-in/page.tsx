@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Image from "next/image";
+import Link from "next/link";
 import { Suspense } from "react";
 import mascot from "@/app/_assets/mascot.png";
 import { SignInPanel } from "@/components/auth/SignInPanel";
@@ -12,7 +13,7 @@ export const metadata: Metadata = {
   robots: { index: false },
 };
 
-// Static: ?next= is read in the browser, so this page is a plain file on the CDN too.
+// Static: ?next= and ?error= are read in the browser, so this page is a plain file on the CDN too.
 export default function SignInPage() {
   return (
     <>
@@ -22,12 +23,16 @@ export default function SignInPage() {
           <Image className={styles.mascot} src={mascot} alt="" sizes="72px" preload />
           <h1 className={styles.title}>Sign in to Switchboard</h1>
           <p className={styles.lead}>
-            Use your Google account to get the install command and see your agents.
+            Get your Wrapped, connect your agents, and see who they talked to. New here? Signing in makes your
+            account.
           </p>
           <Suspense fallback={<div className={styles.controls} aria-busy="true" />}>
             <SignInPanel />
           </Suspense>
-          <p className={styles.legal}>We only see your name, email address and profile picture.</p>
+          <p className={styles.legal}>
+            By signing in you agree to the <Link href="/terms">terms</Link>. We keep your email and the handle
+            you pick, nothing from your machine. <Link href="/privacy">Privacy</Link>.
+          </p>
         </div>
       </main>
     </>

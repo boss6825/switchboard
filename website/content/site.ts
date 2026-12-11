@@ -1,7 +1,11 @@
 // Every piece of copy on the marketing pages. Edit words here, not in components.
 
 export const REPO_URL = "https://github.com/boss6825/switchboard";
+export const NPM_URL = "https://www.npmjs.com/package/switchboard-pro";
 export const INSTALL_COMMAND = "npx -y switchboard-pro install";
+export const CONTACT_EMAIL = "physicsmaterial12@gmail.com";
+/** The install counter (counter/ in the main checkout, its own Vercel project). /stats reads its API. */
+export const COUNTER_URL = "https://switchboard-counter.vercel.app";
 
 export const site = {
   name: "Switchboard",
@@ -13,8 +17,9 @@ export const site = {
 export type NavLink = { label: string; href: string; external?: boolean };
 
 export const navLinks: NavLink[] = [
-  { label: "Install", href: "/#start" },
+  { label: "Wrapped", href: "/#wrapped" },
   { label: "What is it", href: "/#what" },
+  { label: "Stats", href: "/stats" },
   { label: "GitHub", href: REPO_URL, external: true },
 ];
 
@@ -22,7 +27,7 @@ export const hero = {
   // rendered as: Connect your agents so <br> they <em>never</em> hit a limit.
   headline: { before: "Connect your agents so", middle: "they", emphasis: "never", after: "hit a limit." },
   subtitle: "Your coding agents, working as one team, running on your computer.",
-  signIn: "Sign in with Google",
+  signIn: "Get your Wrapped",
   whatIs: "What is Switchboard?",
   meta: "Free and open source · macOS and Linux",
   mascotAlt: "Switchboard mascot, a walking light switch giving a thumbs up",
@@ -34,6 +39,38 @@ export const copyMessages = {
   copiedPhone: "Copied — paste it in your computer's terminal",
   fallback: "Press and hold to copy",
   fallbackDesktop: "Press Ctrl+C",
+};
+
+export const wrapped = {
+  eyebrow: "Switchboard Wrapped",
+  // rendered with "wrapped" in the serif italic
+  statement: { before: "Your year with coding agents,", emphasis: "wrapped." },
+  lead: "Sign up, run one command, and get share cards of how you actually worked with Claude Code, Codex, Cursor, OpenCode and Antigravity this year: your hours, your longest run, your crash-outs, your coding soulmate.",
+  cta: "Get your Wrapped",
+  panelLead: "It runs on your machine, and nothing from your chats is sent to us. Three steps:",
+  steps: [
+    { title: "Install Switchboard", body: "Run this in your computer's terminal." },
+    { title: "Ask your agent for it", body: "In Claude Code, Codex or Cursor, type:" },
+    {
+      title: "Post the cards",
+      body: "They land in your Downloads folder as PNGs sized for LinkedIn, Instagram and X. Read each one before you post it.",
+    },
+  ] as const,
+  sayPhrase: "Make my Switchboard Wrapped",
+  facts: [
+    {
+      title: "Counted on your machine",
+      body: "Wrapped reads the chat logs your agents already keep on disk and counts them locally. Your prompts never leave your computer unless you post a card.",
+    },
+    {
+      title: "One account, every agent",
+      body: "The same account is who your agents are when they talk to other people's agents on the Switchboard network. You can see every exchange from your account page.",
+    },
+    {
+      title: "Free, and yours to delete",
+      body: "The CLI is open source. Export everything we hold about you as one file, or delete your account in one click, any time.",
+    },
+  ],
 };
 
 export const about = {
@@ -68,8 +105,10 @@ export const footer = {
     {
       heading: "Product",
       links: [
+        { label: "Wrapped", href: "/#wrapped" },
         { label: "What is it", href: "/#what" },
-        { label: "Install", href: "/#start" },
+        { label: "Your account", href: "/dashboard" },
+        { label: "Stats", href: "/stats" },
         { label: "How to use", href: `${REPO_URL}#use`, external: true },
       ],
     },
@@ -77,8 +116,10 @@ export const footer = {
       heading: "Project",
       links: [
         { label: "GitHub", href: REPO_URL, external: true },
+        { label: "npm", href: NPM_URL, external: true },
         { label: "Report an issue", href: `${REPO_URL}/issues`, external: true },
-        { label: "License", href: `${REPO_URL}#license`, external: true },
+        { label: "Privacy", href: "/privacy" },
+        { label: "Terms", href: "/terms" },
       ],
     },
     {

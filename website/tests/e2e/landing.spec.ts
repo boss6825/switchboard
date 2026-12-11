@@ -74,7 +74,23 @@ test.describe("landing page", () => {
     await hydrated(page, "header#start");
     await page.getByRole("link", { name: "What is Switchboard?" }).click();
     await expect(page).toHaveURL(/#what$/);
-    await expect(page.getByRole("heading", { level: 2 }).first()).toBeInViewport();
+    await expect(page.locator("#what h2")).toBeInViewport();
+  });
+
+  test("signed out, both sign-up buttons go to sign-in, then on to the dashboard", async ({ page }) => {
+    await page.goto("/");
+    await hydrated(page, "header#start");
+    await expect(
+      page.locator("header#start").getByRole("link", { name: "Get your Wrapped" }),
+    ).toHaveAttribute("href", "/sign-in?next=%2Fdashboard");
+    const wrapped = page.locator("#wrapped");
+    await expect(wrapped.getByRole("link", { name: "Get your Wrapped" })).toHaveAttribute(
+      "href",
+      "/sign-in?next=%2Fdashboard",
+    );
+    await expect(wrapped.getByText("npx -y switchboard-pro install")).toBeVisible();
+    await wrapped.getByRole("link", { name: "Get your Wrapped" }).click();
+    await expect(page).toHaveURL(/\/sign-in\?next=%2Fdashboard$/);
   });
 
   test("with reduced motion the cord is still and there is no pulse", async ({ browser }) => {

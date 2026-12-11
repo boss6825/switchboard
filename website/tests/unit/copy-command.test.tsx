@@ -54,6 +54,33 @@ describe("CopyCommand", () => {
     expect(screen.getByRole("status")).toHaveTextContent(copyMessages.fallback);
   });
 
+  it("centres by default, or lines up at the start", () => {
+    stubMatchMedia(() => false);
+    const { container } = render(
+      <>
+        <CopyCommand command="one" />
+        <CopyCommand command="two" align="start" />
+      </>,
+    );
+    const wraps = container.querySelectorAll("[data-align]");
+    expect([...wraps].map((w) => w.getAttribute("data-align"))).toEqual(["center", "start"]);
+  });
+
+  it("two on one page each describe their button with their own status line", () => {
+    stubMatchMedia(() => false);
+    render(
+      <>
+        <CopyCommand command="one" />
+        <CopyCommand command="two" />
+      </>,
+    );
+    const [first, second] = screen.getAllByRole("button");
+    const [one, two] = screen.getAllByRole("status");
+    expect(first).toHaveAttribute("aria-describedby", one!.id);
+    expect(second).toHaveAttribute("aria-describedby", two!.id);
+    expect(one!.id).not.toBe(two!.id);
+  });
+
   it("selects the text when there is no Clipboard API at all", async () => {
     stubMatchMedia(() => false);
     Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true });

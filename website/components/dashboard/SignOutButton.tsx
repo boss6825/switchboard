@@ -22,7 +22,6 @@ export function SignOutButton() {
             await auth.signOut();
             forgetGoogleChoice();
             router.replace("/");
-            router.refresh();
           } catch {
             setBusy(false);
             setFailed(true);

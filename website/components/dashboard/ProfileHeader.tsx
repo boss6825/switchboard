@@ -1,26 +1,32 @@
-import Image from "next/image";
-import type { User } from "@/lib/api";
+import type { Account } from "@/lib/api";
+import { isoDate, providerName } from "./format";
 import { SignOutButton } from "./SignOutButton";
 import styles from "./Dashboard.module.css";
 
-export function ProfileHeader({ user }: { user: User }) {
-  const initials = user.name
-    .split(/\s+/)
+export function ProfileHeader({ account }: { account: Account }) {
+  const shown = account.name || `@${account.handle}`;
+  const initials = (account.name || account.handle)
+    .split(/[\s_]+/)
+    .filter(Boolean)
     .slice(0, 2)
     .map((part) => part[0]?.toUpperCase() ?? "")
     .join("");
+  const methods = account.sign_in.map((s) => providerName(s.provider));
   return (
     <header className={styles.profile}>
-      {user.avatarUrl ? (
-        <Image className={styles.avatar} src={user.avatarUrl} alt="" width={48} height={48} unoptimized />
-      ) : (
-        <span className={styles.avatar} aria-hidden="true">
-          {initials}
-        </span>
-      )}
+      <span className={styles.avatar} aria-hidden="true">
+        {initials}
+      </span>
       <div className={styles.who}>
-        <h1 className={styles.name}>{user.name}</h1>
-        <p className={styles.email}>{user.email}</p>
+        <h1 className={styles.name}>{shown}</h1>
+        <p className={styles.email}>
+          {account.name && <span>@{account.handle} · </span>}
+          {account.email ?? "No email"}
+        </p>
+        <p className={styles.meta}>
+          {methods.length ? `Signs in with ${[...new Set(methods)].join(", ")}` : "No sign-in methods"}
+          {account.since && ` · Member since ${isoDate(account.since)}`}
+        </p>
       </div>
       <SignOutButton />
     </header>

@@ -6,13 +6,14 @@ import { useSession } from "@/lib/auth/useSession";
 import { MobileMenu } from "./MobileMenu";
 import styles from "./Nav.module.css";
 
-/** The nav links; signed-in visitors also get a link to their dashboard. */
+/** The nav links, then "Account" for signed-in visitors or "Sign in" for everyone else. */
 export function NavLinks() {
   const session = useSession();
-  const links: NavLink[] =
+  const account: NavLink =
     session.status === "signed-in"
-      ? [...navLinks.slice(0, 2), { label: "Dashboard", href: "/dashboard" }, ...navLinks.slice(2)]
-      : navLinks;
+      ? { label: "Account", href: "/dashboard" }
+      : { label: "Sign in", href: "/sign-in" };
+  const links: NavLink[] = [...navLinks, account];
   return (
     <>
       <div className={styles.links}>
@@ -28,9 +29,7 @@ export function NavLinks() {
           ),
         )}
       </div>
-      <MobileMenu
-        links={session.status === "signed-in" ? links : [...links, { label: "Sign in", href: "/sign-in" }]}
-      />
+      <MobileMenu links={links} />
     </>
   );
 }

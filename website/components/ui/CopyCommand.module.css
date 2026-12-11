@@ -4,6 +4,9 @@
   align-items: center;
   max-width: 100%;
 }
+.wrap[data-align="start"] {
+  align-items: flex-start;
+}
 
 .command {
   display: inline-flex;

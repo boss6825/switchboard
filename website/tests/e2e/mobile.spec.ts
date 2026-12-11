@@ -45,15 +45,22 @@ test.describe("tap targets", () => {
     test(`every link and button on ${path} is at least 44 x 44`, async ({ page }, info) => {
       expect(isPhone(info)).toBe(true);
       await page.goto(path);
-      const small = await page.evaluate(() =>
-        [...document.querySelectorAll<HTMLElement>("a[href], button")]
+      const small = await page.evaluate(() => {
+        // WCAG 2.5.8's "inline" exception: a link inside a sentence is as tall as the line it sits in
+        // (the sign-in page's "terms" and "Privacy"). Controls on their own must still be 44 x 44.
+        const inSentence = (el: HTMLElement) =>
+          el.tagName === "A" &&
+          el.parentElement?.tagName === "P" &&
+          (el.parentElement.textContent ?? "").trim().length > (el.textContent ?? "").trim().length;
+        return [...document.querySelectorAll<HTMLElement>("a[href], button")]
           .filter((el) => {
             const style = getComputedStyle(el);
             return (
               style.visibility !== "hidden" &&
               style.display !== "none" &&
               el.getClientRects().length > 0 &&
-              !el.classList.contains("skip-link")
+              !el.classList.contains("skip-link") &&
+              !inSentence(el)
             );
           })
           .map((el) => ({
@@ -61,8 +68,8 @@ test.describe("tap targets", () => {
             box: el.getBoundingClientRect(),
           }))
           .filter(({ box }) => box.width < 44 || box.height < 44)
-          .map(({ label, box }) => `${label} (${Math.round(box.width)}x${Math.round(box.height)})`),
-      );
+          .map(({ label, box }) => `${label} (${Math.round(box.width)}x${Math.round(box.height)})`);
+      });
       expect(small).toEqual([]);
     });
   }

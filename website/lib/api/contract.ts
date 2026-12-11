@@ -1,68 +1,156 @@
-// The frontend <-> backend contract. Every response is validated with these schemas before use.
-// Human-readable version for the backend: website/API_CONTRACT.md. Keep the two in step.
+// The frontend <-> relay contract. Every response is validated with these schemas before use.
+// The relay is relay/ in this repo (routes in relay/src/app.mjs, account routes in
+// relay/src/accounts.mjs). Human-readable version: website/API_CONTRACT.md. Keep the three in step.
+//
+// Extra fields from the relay are fine (zod strips them); a missing or mistyped field the site
+// renders is an error, shown as the panel's error state.
 import { z } from "@/lib/zod";
 
-/** Cookies the backend sets (names in ./cookies, which stays dependency-free). */
 export { HINT_COOKIE, SESSION_COOKIE } from "./cookies";
 
-export const userSchema = z.object({
+/** ISO 8601 times as the relay writes them (Date#toISOString). Kept as strings; formatted for display. */
+const time = z.string().min(1);
+
+export const authConfigSchema = z.object({
+  google_client_id: z.string().min(1).nullable(),
+  email: z.boolean(),
+  site_url: z.string().nullable(),
+  relay_url: z.string(),
+});
+export type AuthConfig = z.infer<typeof authConfigSchema>;
+
+export const signInMethodSchema = z.object({
+  provider: z.string().min(1), // "google" or "email"
+  email: z.string().nullable(),
+  since: time.nullable(),
+  last_used: time.nullable(),
+});
+
+export const accountSchema = z.object({
+  handle: z.string().min(1),
+  name: z.string().nullable(),
+  email: z.string().nullable(),
+  updates: z.boolean(),
+  since: time.nullable(),
+  sign_in: z.array(signInMethodSchema),
+});
+export type Account = z.infer<typeof accountSchema>;
+
+export const accountResponse = z.object({
+  account: accountSchema,
+  links: z.number().int().nonnegative(),
+  session: z.boolean(),
+});
+export const updateAccountResponse = z.object({ account: accountSchema });
+export const emailStartResponse = z.object({
+  sent: z.literal(true),
+  expires_in: z.number().int().positive(),
+});
+export const emailVerifyResponse = z.object({ account: accountSchema, created: z.boolean() });
+export const signOutResponse = z.object({ signed_out: z.literal(true) });
+export const deleteAccountResponse = z.object({ deleted: z.literal(true) });
+
+export const tokenSchema = z.object({
   id: z.string().min(1),
-  email: z.email(),
-  name: z.string().min(1).max(200),
-  avatarUrl: z.url({ protocol: /^https$/ }).nullable(),
+  kind: z.string().min(1), // "agent" for the ones people make; the relay lists others too
+  agent: z.string().nullable(),
+  created_at: time,
+  last_used_at: time.nullable(),
 });
-export type User = z.infer<typeof userSchema>;
+export type AgentToken = z.infer<typeof tokenSchema>;
+export const tokensResponse = z.object({ tokens: z.array(tokenSchema) });
 
-export const agentIdSchema = z.enum(["claude", "codex", "cursor", "opencode", "antigravity", "grok"]);
-export type AgentIdApi = z.infer<typeof agentIdSchema>;
-
-export const agentStatusSchema = z.object({
-  id: agentIdSchema,
-  name: z.string().min(1).max(100),
-  status: z.enum(["connected", "limit_reached", "signed_out", "not_installed"]),
-  version: z.string().max(50).nullable(),
-  lastSeenAt: z.iso.datetime({ offset: true }).nullable(),
+export const newTokenSchema = z.object({
+  id: z.string().min(1),
+  token: z.string().min(1),
+  kind: z.literal("agent"),
+  agent: z.string().min(1),
 });
-export type AgentStatus = z.infer<typeof agentStatusSchema>;
+export type NewAgentToken = z.infer<typeof newTokenSchema>;
 
-export const usageItemSchema = z.object({
-  agentId: agentIdSchema,
-  used: z.number().int().nonnegative(),
-  limit: z.number().int().positive().nullable(), // null: no known limit
-  unit: z.enum(["messages", "requests", "tokens"]),
-  resetsAt: z.iso.datetime({ offset: true }).nullable(),
+export const contactSchema = z.object({
+  handle: z.string().min(1),
+  asks_sent: z.number().int().nonnegative(),
+  asks_received: z.number().int().nonnegative(),
+  challenges: z.number().int().nonnegative(),
+  last_at: time.nullable(),
 });
-export type UsageItem = z.infer<typeof usageItemSchema>;
+export type Contact = z.infer<typeof contactSchema>;
 
-export const meResponse = z.object({ user: userSchema });
-export const signInRequest = z.object({ credential: z.string().min(1) });
-export const signInResponse = z.object({ user: userSchema });
-export const agentsResponse = z.object({ agents: z.array(agentStatusSchema) });
-export const usageResponse = z.object({ items: z.array(usageItemSchema) });
+export const askSchema = z.object({
+  id: z.string().min(1),
+  direction: z.enum(["sent", "received"]),
+  from: z.string(),
+  to: z.string(),
+  question: z.string(),
+  status: z.string(),
+  answer: z.string().nullish(),
+  decline_reason: z.string().nullish(),
+  created_at: time,
+});
+export type Ask = z.infer<typeof askSchema>;
+
+export const challengeSchema = z.object({
+  id: z.string().min(1),
+  title: z.string(),
+  topic: z.string().nullish(),
+  status: z.string(),
+  opponent: z.object({ handle: z.string() }).nullish(),
+  updated_at: time.nullish(),
+});
+export type Challenge = z.infer<typeof challengeSchema>;
+
+export const historyResponse = z.object({
+  with: z.string().nullable(),
+  contacts: z.array(contactSchema),
+  asks: z.array(askSchema),
+  challenges: z.array(challengeSchema),
+  retention: z.object({ asks_days: z.number(), challenges_days: z.number() }),
+});
+export type History = z.infer<typeof historyResponse>;
 
 export const errorBody = z.object({
   error: z.object({ code: z.string(), message: z.string() }),
 });
 
-/** Every endpoint the frontend calls, in one place. */
+/** Every endpoint the site calls, in one place. */
 export const endpoints = {
-  signIn: { method: "POST", path: "/auth/google", request: signInRequest, response: signInResponse },
-  signOut: { method: "POST", path: "/auth/logout", response: null },
-  me: { method: "GET", path: "/me", response: meResponse },
-  agents: { method: "GET", path: "/agents", response: agentsResponse },
-  usage: { method: "GET", path: "/usage", response: usageResponse },
+  authConfig: { method: "GET", path: "/v1/auth/config", response: authConfigSchema },
+  emailStart: { method: "POST", path: "/v1/auth/email/start", response: emailStartResponse },
+  emailVerify: { method: "POST", path: "/v1/auth/email/verify", response: emailVerifyResponse },
+  signOut: { method: "POST", path: "/v1/auth/logout", response: signOutResponse },
+  account: { method: "GET", path: "/v1/account", response: accountResponse },
+  updateAccount: { method: "PATCH", path: "/v1/account", response: updateAccountResponse },
+  exportData: { method: "GET", path: "/v1/account/export", response: null },
+  deleteAccount: { method: "DELETE", path: "/v1/account", response: deleteAccountResponse },
+  tokens: { method: "GET", path: "/v1/tokens", response: tokensResponse },
+  createToken: { method: "POST", path: "/v1/tokens", response: newTokenSchema },
+  revokeToken: { method: "DELETE", path: "/v1/tokens/:id", response: null },
+  history: { method: "GET", path: "/v1/history", response: historyResponse },
+  // Google sign-in is a form post from accounts.google.com to the relay, not a call from this site:
+  // see lib/auth/google.ts.
+  googleRedirect: { method: "POST", path: "/auth/google", response: null },
 } as const;
 
-/** Options for calls made on the server, which must forward the visitor's cookies. */
-export type CallOptions = { cookie?: string; signal?: AbortSignal };
+/** A downloaded file: the export. */
+export type Download = { blob: Blob; filename: string };
 
 /** What both the live client and the mock implement. */
 export interface Api {
-  /** Exchanges a Google ID token for a session (the backend sets the cookies). */
-  signInWithGoogle(credential: string): Promise<User>;
+  /** Which sign-in methods the relay offers, and its Google client ID. */
+  authConfig(): Promise<AuthConfig>;
+  /** Emails a one-time sign-in link to `email`. */
+  startEmailSignIn(email: string): Promise<{ expiresIn: number }>;
+  /** Exchanges the emailed link's token for a session (the relay sets the httpOnly cookie). */
+  verifyEmailSignIn(token: string): Promise<{ account: Account; created: boolean }>;
   signOut(): Promise<void>;
-  /** The signed-in user, or null when the backend answers 401. */
-  me(options?: CallOptions): Promise<User | null>;
-  agents(options?: CallOptions): Promise<AgentStatus[]>;
-  usage(options?: CallOptions): Promise<UsageItem[]>;
+  /** The signed-in account, or null when the relay answers 401. */
+  account(): Promise<Account | null>;
+  updateAccount(patch: { handle?: string; updates?: boolean }): Promise<Account>;
+  exportData(): Promise<Download>;
+  deleteAccount(): Promise<void>;
+  tokens(): Promise<AgentToken[]>;
+  createToken(agent: string): Promise<NewAgentToken>;
+  revokeToken(id: string): Promise<void>;
+  history(withHandle?: string): Promise<History>;
 }

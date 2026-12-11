@@ -4,6 +4,9 @@ import { z } from "./zod";
  * Every environment variable the site reads. All of them are public (NEXT_PUBLIC_*):
  * the frontend holds no secrets. Validated when the build starts (next.config.ts imports
  * this file), so a missing or invalid value stops the build with a clear message.
+ *
+ * The Google client ID is not here: the relay serves it (GET /v1/auth/config), so the site and the
+ * relay can never disagree about it.
  */
 const httpsInProduction = (value: string) =>
   process.env.NODE_ENV !== "production" ||
@@ -19,15 +22,9 @@ export const envSchema = z
   .object({
     NEXT_PUBLIC_SITE_URL: origin,
     NEXT_PUBLIC_API_MODE: z.enum(["mock", "live"], {
-      message: 'must be "mock" (no backend, fake data) or "live" (talks to the backend)',
+      message: 'must be "mock" (no backend, fake data) or "live" (talks to the relay)',
     }),
     NEXT_PUBLIC_API_BASE_URL: origin.optional(),
-    NEXT_PUBLIC_GOOGLE_CLIENT_ID: z
-      .string()
-      .regex(/^[\w-]+\.apps\.googleusercontent\.com$/, {
-        message: "must be an OAuth client ID ending in .apps.googleusercontent.com",
-      })
-      .optional(),
     // set by Vercel; used only to refuse mock mode on the production site
     VERCEL_ENV: z.enum(["production", "preview", "development"]).optional(),
   })
@@ -46,13 +43,6 @@ export const envSchema = z
       ctx.addIssue({
         code: "custom",
         path: ["NEXT_PUBLIC_API_BASE_URL"],
-        message: 'is required when NEXT_PUBLIC_API_MODE is "live"',
-      });
-    }
-    if (!env.NEXT_PUBLIC_GOOGLE_CLIENT_ID) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["NEXT_PUBLIC_GOOGLE_CLIENT_ID"],
         message: 'is required when NEXT_PUBLIC_API_MODE is "live"',
       });
     }
@@ -81,8 +71,9 @@ export const config = parseEnv({
   NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,
   NEXT_PUBLIC_API_MODE: process.env.NEXT_PUBLIC_API_MODE,
   NEXT_PUBLIC_API_BASE_URL: process.env.NEXT_PUBLIC_API_BASE_URL,
-  NEXT_PUBLIC_GOOGLE_CLIENT_ID: process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID,
   VERCEL_ENV: process.env.VERCEL_ENV,
 });
 
 export const isMock = config.NEXT_PUBLIC_API_MODE === "mock";
+/** The relay's origin, for the Google form post and the MCP address shown with a new token. */
+export const relayUrl = config.NEXT_PUBLIC_API_BASE_URL ?? "https://api.switchboard.scafffold.com";

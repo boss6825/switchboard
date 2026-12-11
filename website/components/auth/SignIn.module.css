@@ -43,6 +43,8 @@
   min-height: 44px;
   display: flex;
   justify-content: center;
+  /* Google's button is an iframe with a light page: matching schemes keeps its corners transparent */
+  color-scheme: light;
 }
 
 .error {
@@ -78,4 +80,71 @@
   color: var(--text-faint);
   font-size: 12px;
   line-height: 1.6;
+}
+
+.or {
+  color: var(--text-faint);
+  font: 500 12px var(--mono);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.form {
+  width: 100%;
+  text-align: left;
+}
+
+.label {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--text-dim);
+  font-size: 14px;
+}
+
+.row {
+  display: flex;
+  gap: 8px;
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  height: var(--tap);
+  padding: 0 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: #050505;
+  color: var(--text);
+  font: 400 16px var(--sans); /* 16px stops iOS zooming in on focus */
+}
+.input::placeholder {
+  color: var(--text-faint);
+}
+.input:focus-visible {
+  border-color: var(--green);
+}
+
+.sent {
+  color: var(--green-bright);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.sent:empty {
+  display: none;
+}
+.sent a {
+  text-decoration: underline;
+}
+
+.legal a,
+.lead a {
+  color: var(--text-dim);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (max-width: 400px) {
+  .row {
+    flex-direction: column;
+  }
 }

@@ -51,10 +51,40 @@ export async function heroReady(page: Page) {
   });
 }
 
+const signInUrl = (next?: string) => (next ? `/sign-in?next=${encodeURIComponent(next)}` : "/sign-in");
+
+/** Signs in with the mock "Continue with Google" button (mock mode only). */
 export async function signInWithMock(page: Page, next?: string) {
-  await page.goto(next ? `/sign-in?next=${encodeURIComponent(next)}` : "/sign-in");
+  await page.goto(signInUrl(next));
   await hydrated(page, '[data-testid="mock-sign-in"]');
   await page.getByTestId("mock-sign-in").click();
+}
+
+/** Asks for an emailed link and opens it (mock mode shows the link on the page instead of emailing it). */
+export async function signInWithEmailLink(page: Page, next?: string, email = "dev@example.com") {
+  await page.goto(signInUrl(next));
+  await hydrated(page, "form");
+  await page.getByLabel("Email me a sign-in link").fill(email);
+  await page.getByRole("button", { name: "Send link" }).click();
+  await expect(page.getByText(`Open the link we emailed to ${email}`)).toBeVisible();
+  await page.getByTestId("mock-link").click();
+}
+
+/** Signs in and waits for the dashboard with every panel loaded. */
+export async function openDashboard(page: Page) {
+  await signInWithMock(page);
+  await page.waitForURL((url) => url.pathname === "/dashboard");
+  await dashboardLoaded(page);
+}
+
+export async function dashboardLoaded(page: Page) {
+  await expect(page.getByRole("heading", { level: 1, name: "Dev User" })).toBeVisible();
+  await expect(page.locator('[data-state="loading"]')).toHaveCount(0);
+}
+
+/** The site's readable "maybe signed in" hint cookie, or undefined. */
+export async function hintCookie(page: Page) {
+  return (await page.context().cookies()).find((c) => c.name === "sb_signed_in")?.value;
 }
 
 export async function noHorizontalOverflow(page: Page) {

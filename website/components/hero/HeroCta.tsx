@@ -1,32 +1,28 @@
 "use client";
 
 import { INSTALL_COMMAND, hero } from "@/content/site";
-import { ButtonLink, GoogleIcon, buttonStyles } from "@/components/ui/Button";
+import { ButtonLink, buttonStyles } from "@/components/ui/Button";
 import { CopyCommand } from "@/components/ui/CopyCommand";
 import { useSession } from "@/lib/auth/useSession";
 
 /**
- * The hero buttons. Signed out (the static default), the first button signs in with Google.
+ * The hero buttons. Signed out (the static default), the first button starts sign-up.
  * Once signed in, it becomes the install command with a Copy button.
  */
 export function HeroCta() {
   const session = useSession();
+  const signedIn = session.status === "signed-in";
   return (
     <div className={buttonStyles.actions} data-hero-block>
-      {session.status === "signed-in" ? (
+      {signedIn ? (
         <CopyCommand command={INSTALL_COMMAND} />
       ) : (
-        <ButtonLink
-          href={`/sign-in?next=${encodeURIComponent("/#start")}`}
-          variant="primary"
-          prefetch={false}
-        >
-          <GoogleIcon />
+        <ButtonLink href="/sign-in?next=%2Fdashboard" variant="primary" prefetch={false}>
           {hero.signIn}
         </ButtonLink>
       )}
-      <ButtonLink href="/#what" variant="ghost">
-        {hero.whatIs}
+      <ButtonLink href={signedIn ? "/dashboard" : "/#what"} variant="ghost" prefetch={!signedIn}>
+        {signedIn ? "Your account" : hero.whatIs}
       </ButtonLink>
     </div>
   );

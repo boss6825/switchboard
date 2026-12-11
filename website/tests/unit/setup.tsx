@@ -23,6 +23,10 @@ afterEach(() => {
     const name = c.split("=")[0]?.trim();
     if (name) document.cookie = `${name}=; Max-Age=0; Path=/`;
   });
+  // the mock relay keeps its data in sessionStorage, a pending sign-in waits in localStorage
+  localStorage.clear();
+  sessionStorage.clear();
+  history.replaceState(null, "", "/");
 });
 
 /** A matchMedia stub: `matches` decides which queries are true. */

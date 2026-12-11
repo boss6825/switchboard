@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
-import { heroReady, signInWithMock } from "./helpers";
+import { expect, test, type Page } from "@playwright/test";
+import { heroReady, hydrated, openDashboard } from "./helpers";
 
 // desktop and phone sizes are enough for axe; the other projects repeat them
 test.beforeEach(({}, info) => {
@@ -10,7 +10,7 @@ test.beforeEach(({}, info) => {
   );
 });
 
-const scan = async (page: import("@playwright/test").Page) => {
+const scan = async (page: Page) => {
   // let one-off animations finish (the install command fades in), so axe sees the final colours;
   // looping ones (the mascot bob, the cord's dashes, loading shimmer) never finish and are skipped
   await page.evaluate(() =>
@@ -37,14 +37,50 @@ test("landing page: no serious or critical violations", async ({ page }) => {
 
 test("sign-in page: no serious or critical violations", async ({ page }) => {
   await page.goto("/sign-in");
+  await hydrated(page, '[data-testid="mock-sign-in"]');
+  expect(await scan(page)).toEqual([]);
+});
+
+test("sign-in page with the link sent and an error shown: no serious or critical violations", async ({
+  page,
+}) => {
+  await page.goto("/sign-in?error=nonce");
+  await hydrated(page, "form");
+  await page.getByLabel("Email me a sign-in link").fill("dev@example.com");
+  await page.getByRole("button", { name: "Send link" }).click();
+  await expect(page.getByTestId("mock-link")).toBeVisible();
+  expect(await scan(page)).toEqual([]);
+});
+
+test("verify page (a used link): no serious or critical violations", async ({ page }) => {
+  await page.goto("/auth/verify#token=used");
+  await expect(page.getByRole("link", { name: "Get a new sign-in link" })).toBeVisible();
   expect(await scan(page)).toEqual([]);
 });
 
 test("dashboard: no serious or critical violations", async ({ page }) => {
-  await signInWithMock(page);
-  await expect(page.getByRole("table")).toBeVisible();
+  await openDashboard(page);
   expect(await scan(page)).toEqual([]);
 });
+
+test("dashboard with a new token shown: no serious or critical violations", async ({ page }) => {
+  await openDashboard(page);
+  await hydrated(page, "#agent");
+  await page.getByLabel("Agent name").fill("cursor");
+  await page.getByRole("button", { name: "Connect an agent" }).click();
+  await expect(page.getByTestId("token-reveal")).toBeVisible();
+  await expect(page.locator('[data-state="loading"]')).toHaveCount(0);
+  // the long MCP command scrolls sideways inside its <code>, which must be reachable by keyboard
+  expect(await scan(page)).toEqual([]);
+});
+
+for (const path of ["/privacy", "/terms", "/stats"]) {
+  test(`${path}: no serious or critical violations`, async ({ page }) => {
+    await page.goto(path);
+    await expect(page.locator("h1")).toBeVisible();
+    expect(await scan(page)).toEqual([]);
+  });
+}
 
 test("404 page: no serious or critical violations", async ({ page }) => {
   await page.goto("/missing-page");

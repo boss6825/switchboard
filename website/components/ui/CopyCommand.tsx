@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { copyMessages } from "@/content/site";
 import styles from "./CopyCommand.module.css";
 
@@ -11,10 +11,11 @@ export const FEEDBACK_MS = 2000;
 type State = "idle" | "copied" | "fallback";
 
 /** The install command with a Copy button. Falls back to selecting the text when the clipboard is blocked. */
-export function CopyCommand({ command }: { command: string }) {
+export function CopyCommand({ command, align = "center" }: { command: string; align?: "center" | "start" }) {
   const [state, setState] = useState<State>("idle");
   const [phone, setPhone] = useState(false);
   const code = useRef<HTMLElement>(null);
+  const statusId = useId();
 
   useEffect(() => {
     const query = matchMedia(PHONE_QUERY);
@@ -55,16 +56,17 @@ export function CopyCommand({ command }: { command: string }) {
         : "";
 
   return (
-    <div className={styles.wrap} data-hero-block>
+    <div className={styles.wrap} data-align={align} data-hero-block>
       <div className={styles.command}>
-        <code ref={code} className={styles.code}>
+        {/* focusable so a keyboard can scroll a command longer than its box */}
+        <code ref={code} className={styles.code} tabIndex={0}>
           {command}
         </code>
-        <button type="button" className={styles.button} onClick={copy} aria-describedby="copy-status">
+        <button type="button" className={styles.button} onClick={copy} aria-describedby={statusId}>
           {state === "copied" && !phone ? copyMessages.copiedDesktop : copyMessages.idle}
         </button>
       </div>
-      <p id="copy-status" className={styles.status} role="status" aria-live="polite">
+      <p id={statusId} className={styles.status} role="status" aria-live="polite">
         {phone || state === "fallback" ? message : ""}
       </p>
     </div>

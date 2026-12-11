@@ -1,152 +1,84 @@
-# Switchboard website: API contract
+# Switchboard website: what it uses from the API
 
-What the website (frontend) needs from the backend. The frontend side is built and runs today against a mock of
-this contract (`NEXT_PUBLIC_API_MODE=mock`). The backend only has to answer these endpoints as described, and the
-site works with it once `NEXT_PUBLIC_API_MODE=live`.
+The website talks to the relay in `relay/` (production: `https://api.switchboard.scafffold.com`). This file lists
+the parts of the relay's API the site depends on. The relay's code is the source of truth (`relay/src/app.mjs`
+for routes, `relay/src/accounts.mjs` for sign-in and the account); the site's side is `lib/api/contract.ts`,
+which validates every response with zod and treats a response that does not match as an error.
 
-The source of truth for shapes is `lib/api/contract.ts` (zod schemas). The frontend validates every response
-against them and treats anything that does not match as an error, so extra fields are fine but missing or
-mistyped ones are not.
+`NEXT_PUBLIC_API_MODE=mock` swaps the network for `lib/api/mock.ts`, an in-browser copy of the same endpoints, so
+the site runs and its tests pass with no relay.
 
 ## The deployment shape this depends on
 
-The site and the API must share a parent domain, for example:
-
-| | Example |
+| | Production |
 |---|---|
-| Website (Vercel) | `https://switchboard.dev` |
-| API | `https://api.switchboard.dev` |
+| Website (Vercel project `switchboard-site`, root `website/`) | `https://switchboard.scafffold.com` |
+| API (relay) | `https://api.switchboard.scafffold.com` |
 
-Why: the dashboard is protected on the website's own server (a Next.js proxy and a server-side `GET /me`), so the
-website's server must receive the session cookie. A cookie set by `api.switchboard.dev` with
-`Domain=switchboard.dev` is sent to both. An API on an unrelated domain would not work without changing the auth
-design.
+The relay's session cookie `sb_session` is `HttpOnly; Secure; SameSite=Lax`, with no `Domain`, so only the API
+host ever receives it. The website's server never sees a session: every check of who is signed in runs in the
+browser, with `fetch(..., { credentials: "include" })`. The two hosts are same-site (`scafffold.com`), so this
+works without third-party cookies.
 
-## Cookies the backend sets
+The relay answers CORS only for its `SITE_URL` and `RELAY_ALLOWED_ORIGINS`, and refuses cookie-authenticated
+writes from any other `Origin`. A Vercel preview URL is not on that list, so sign-in can't be tested on a preview;
+test it locally (see the README) or on production.
 
-On a successful `POST /auth/google`, set both. On `POST /auth/logout`, clear both (same attributes, `Max-Age=0`).
+## Cookies
 
-| Cookie | Value | Attributes | Why |
-|---|---|---|---|
-| `sb_session` | opaque session id (not a JWT the browser can read) | `HttpOnly; Secure; SameSite=Lax; Path=/; Domain=<parent domain>; Max-Age=<session length>` | The session. Never readable by JavaScript. |
-| `sb_signed_in` | `1` | `Secure; SameSite=Lax; Path=/; Domain=<parent domain>; Max-Age=<same>` (**not** HttpOnly) | A hint only. The static landing page reads it to decide whether to call `GET /me` at all, so anonymous visitors cost the API nothing. It grants nothing: every real check uses `sb_session`. |
+| Cookie | Set by | What it is |
+|---|---|---|
+| `sb_session` | relay, on the API host | The session. HttpOnly, 30 days, sliding. |
+| `sb_signed_in` | this site, readable by script | A hint only: `1` after a sign-in, removed on sign-out. Pages ask the relay who is signed in only when it is set, so anonymous visitors cost the API nothing. It grants nothing. |
+| `sb_gnonce` | this site, just before Google sign-in | A random nonce, `Path=/auth/google; Domain=switchboard.scafffold.com; SameSite=None; Secure`, 15 minutes. Google puts the same nonce in the ID token and the relay signs in only when they match. |
 
-The browser never stores a token: no localStorage, no sessionStorage, nothing in URLs.
+The browser stores no token. `localStorage` holds only where to go after a sign-in (`sb_after_sign_in`, a path on
+this site, kept 20 minutes).
 
-## CORS
+## Sign-in
 
-Every request from the browser is made with `credentials: "include"`. The API must answer:
+**Google, by redirect.** `GET /v1/auth/config` gives `google_client_id`. The site renders Google's button with
+`ux_mode: "redirect"` and `login_uri: <relay>/auth/google`. Google posts the ID token to the relay (not to
+`/v1`), which sets the session and sends the browser to `<SITE_URL>/`, `/?new=1` for a new account, or
+`/?signin_error=<code>` (`email_unverified`, `rate_limited`, `origin`, `nonce`, or another code). The landing page
+(`components/auth/SignInReturn.tsx`) picks that up and moves on to the dashboard or back to `/sign-in?error=`.
 
-- `Access-Control-Allow-Origin: <the website origin exactly>`, for example `https://switchboard.dev`. Never `*`
-  (browsers reject `*` with credentials). For Vercel preview deployments, allow-list each preview origin you use, or
-  match `https://<project>-<hash>-<team>.vercel.app` against a strict pattern.
-- `Access-Control-Allow-Credentials: true`
-- `Access-Control-Allow-Methods: GET, POST, OPTIONS`
-- `Access-Control-Allow-Headers: Content-Type, Accept`
-- `Vary: Origin`
-- Answer `OPTIONS` preflights with `204`.
+**Email link.** `POST /v1/auth/email/start {email}` sends a link to `<SITE_URL>/auth/verify#token=…`. The token is
+in the fragment, so it never reaches Vercel or any log. `/auth/verify` removes it from the address bar, then
+`POST /v1/auth/email/verify {token}` returns `{account, created}` and sets the session.
 
-CSRF: the session cookie is `SameSite=Lax`, and state-changing endpoints are `POST` with `Content-Type:
-application/json`, which forces a preflight from other origins. Also check the `Origin` header on every `POST`
-against the allow-list and refuse anything else with `403`.
-
-## Errors
-
-Any non-2xx response should have this body (the frontend shows `message` in a few places, and logs `code`):
-
-```json
-{ "error": { "code": "unauthenticated", "message": "Sign in to continue." } }
-```
-
-The frontend retries `GET` requests (twice, after 300 ms and 600 ms) on network errors, timeouts (8 s), and
-`408, 429, 500, 502, 503, 504`. It never retries `POST`.
+**Sign out.** `POST /v1/auth/logout` returns `{signed_out: true}` and clears the session.
 
 ## Endpoints
 
-All responses are JSON with `Cache-Control: no-store`. Times are ISO 8601 with a time zone (`2026-12-11T09:30:00Z`).
+All under the relay origin, JSON in and out, with the session cookie.
 
-### `POST /auth/google`
+| Method and path | Used for | Returns |
+|---|---|---|
+| `GET /v1/auth/config` | the Google client ID | `{google_client_id, email, site_url, relay_url}` |
+| `POST /v1/auth/email/start` | send a sign-in link | `{sent: true, expires_in}` |
+| `POST /v1/auth/email/verify` | use the link | `{account, created}` |
+| `POST /v1/auth/logout` | sign out | `{signed_out}` |
+| `GET /v1/account` | who is signed in; `401` means nobody | `{account, links, session}` |
+| `PATCH /v1/account` | change the handle or the launch email | `{account}` |
+| `GET /v1/account/export` | download everything (a JSON file) | the file, with `Content-Disposition` |
+| `DELETE /v1/account` | delete the account | `{deleted: true}` |
+| `GET /v1/tokens` | the agent tokens | `{tokens}` |
+| `POST /v1/tokens` | connect an agent; the token is shown once | `{id, token, kind, agent}` |
+| `DELETE /v1/tokens/:id` | revoke a token | |
+| `GET /v1/history?with=` | who this account talked to, and the questions and challenges with one handle | `{with, contacts, asks, challenges, retention}` |
 
-Exchanges a Google ID token for a session.
+`account` is `{handle, name, email, updates, since, sign_in}`. The exact shapes are the zod schemas in
+`lib/api/contract.ts`.
 
-- Auth: none.
-- Request: `{ "credential": "<Google ID token (JWT) from Google Identity Services>" }`
-- The backend must verify the token with Google's libraries: signature, `aud` equals our Google client ID,
-  `iss` is `accounts.google.com` or `https://accounts.google.com`, `exp` not passed, `email_verified` is true.
-- `200`: `{ "user": User }`, plus the two cookies above.
-- `400 bad_request`: missing credential. `401 invalid_credential`: verification failed.
+## Errors
 
-### `POST /auth/logout`
+Any non-2xx response has this body:
 
-- Auth: session cookie (if missing, still succeed).
-- Request: no body.
-- `204`, with both cookies cleared.
-
-### `GET /me`
-
-- Auth: session cookie. Called from the browser, and from the website's server with the visitor's `Cookie`
-  header forwarded.
-- `200`: `{ "user": User }`
-- `401 unauthenticated`: no or expired session. The frontend treats this as "signed out", not as an error.
-
-### `GET /agents`
-
-The visitor's coding agents and their state.
-
-- Auth: session cookie. `401` if missing.
-- `200`: `{ "agents": AgentStatus[] }`. An empty list is fine (the dashboard shows "no agents yet").
-
-### `GET /usage`
-
-Usage against each agent's limit.
-
-- Auth: session cookie. `401` if missing.
-- `200`: `{ "items": UsageItem[] }`. An empty list is fine.
-
-## Types
-
-```ts
-type User = {
-  id: string;                  // non-empty
-  email: string;               // valid email
-  name: string;                // 1-200 characters
-  avatarUrl: string | null;    // https only (Google's lh3.googleusercontent.com is allowed by the site's CSP)
-};
-
-type AgentId = "claude" | "codex" | "cursor" | "opencode" | "antigravity" | "grok";
-
-type AgentStatus = {
-  id: AgentId;
-  name: string;                // 1-100 characters, shown as text
-  status: "connected" | "limit_reached" | "signed_out" | "not_installed";
-  version: string | null;      // up to 50 characters
-  lastSeenAt: string | null;   // ISO 8601 with time zone
-};
-
-type UsageItem = {
-  agentId: AgentId;
-  used: number;                // integer >= 0
-  limit: number | null;        // integer > 0, or null when the limit is unknown
-  unit: "messages" | "requests" | "tokens";
-  resetsAt: string | null;     // ISO 8601 with time zone
-};
+```json
+{ "error": { "code": "handle_taken", "message": "that handle is taken; pick another" } }
 ```
 
-All strings are rendered as text, never as HTML.
-
-Open question for the backend: where `/agents` and `/usage` get their data. The CLI runs on the user's computer,
-so it would have to report to the API (for example after `sw doctor` and after each job). The frontend does not
-depend on how.
-
-## What the backend owner sets on Vercel
-
-Project → Settings → Environment Variables (all are public and end up in the browser; none are secrets):
-
-| Variable | Production | Preview |
-|---|---|---|
-| `NEXT_PUBLIC_SITE_URL` | `https://switchboard.dev` | the preview URL, or leave the production one |
-| `NEXT_PUBLIC_API_MODE` | `live` (the build refuses `mock` in production) | `mock` or `live` |
-| `NEXT_PUBLIC_API_BASE_URL` | `https://api.switchboard.dev` | the staging API |
-| `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | the OAuth "Web application" client ID | same, with the preview origin added to its Authorized JavaScript origins |
-
-The Google client's "Authorized JavaScript origins" must list every site origin that shows the sign-in button.
+The site shows `message` (capitalised, with a full stop) and keeps `code` for its own checks. `401` on
+`GET /v1/account` means signed out, not an error. GET requests are retried up to twice on network errors, timeouts and
+busy-server answers; writes are never retried. Every request times out after 8 seconds.
