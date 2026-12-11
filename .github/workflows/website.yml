@@ -1,5 +1,6 @@
-# The website (website/, a Next.js app) only. It never touches the CLI or its npm release,
-# which release.yml handles, and runs only when something under website/ changes.
+# The website (website/, a Next.js app) at https://switchboard.scafffold.com. It never touches
+# the CLI or its npm release, which release.yml handles, and runs only when something under
+# website/ changes. On main, after every check passes, it deploys to production.
 name: Website
 
 on:
@@ -12,13 +13,15 @@ on:
     paths:
       - "website/**"
       - ".github/workflows/website.yml"
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
   group: website-${{ github.ref }}
-  cancel-in-progress: true
+  # never cancel a run on main part-way through its deploy
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 defaults:
   run:
@@ -78,3 +81,42 @@ jobs:
             website/playwright-report
             website/test-results
           retention-days: 14
+
+  deploy:
+    # Vercel's own Git deploys are off (website/vercel.json); production is deployed only from
+    # here, after the checks and the end-to-end suite pass. The secret is a Vercel deploy hook:
+    # a URL that can only start a build of main for this one project (switchboard-site, root
+    # directory website/). The production build reads its settings from the Vercel project's
+    # environment variables, not from the mock-mode env above.
+    name: deploy to production
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: [checks, e2e]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Trigger the Vercel deploy
+        env:
+          HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
+        run: |
+          test -n "$HOOK" || { echo "VERCEL_DEPLOY_HOOK is not set"; exit 1; }
+          curl -fsS -X POST "$HOOK" -o /dev/null
+          echo "deploy started for main"
+      - name: Wait for the live site to serve this commit
+        run: |
+          for i in $(seq 1 60); do
+            live=$(curl -fsS "https://switchboard.scafffold.com/version.txt?$(date +%s)" || true)
+            if [ -n "$live" ] && git cat-file -e "$live^{commit}" 2>/dev/null && git merge-base --is-ancestor "$GITHUB_SHA" "$live"; then
+              echo "live: $live"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "the site did not serve $GITHUB_SHA within 10 minutes (live: ${live:-none})"
+          exit 1

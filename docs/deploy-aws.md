@@ -7,7 +7,7 @@ relay) at https://api.switchboard.scafffold.com. Every decision taken while sett
 ## The shape of it
 
 ```
- browser ──HTTPS──> switchboard.scafffold.com   Vercel (static site/, no build)
+ browser ──HTTPS──> switchboard.scafffold.com   Vercel (Next.js app in website/)
     │
     └──HTTPS──> api.switchboard.scafffold.com   EC2 t4g.micro, Elastic IP, us-east-1a
                    Caddy :443 (Let's Encrypt)
@@ -37,7 +37,7 @@ All AWS resources are in us-east-1 and tagged `project=switchboard`.
 | Key pair | `switchboard-relay-admin` | ed25519; private key only on the admin laptop (`~/.ssh/switchboard_relay_ed25519`) |
 | Budget | `switchboard-monthly` | USD 40, emails at 75% and 100% actual and 100% forecast |
 
-Outside AWS: Vercel project `switchboard-site` (root `site/`), GCP project `switchboard-517400`
+Outside AWS: Vercel project `switchboard-site` (root `website/`), GCP project `switchboard-517400`
 with OAuth client "Switchboard web", Resend domain `mail.scafffold.com`, DNS at Porkbun.
 
 ## Cost
@@ -89,17 +89,20 @@ advisory lock, and only ever add.
 
 ### Site
 
-1. A pull request touching `site/` runs `.github/workflows/site.yml`: `scripts/check-site.mjs`
-   checks that internal links and assets exist, no page has inline script (the CSP forbids it),
-   `vercel.json` parses and the script compiles.
-2. On `main`, after the check, the `deploy` job (GitHub environment `production`, which only `main`
-   can use) calls a Vercel deploy hook. Vercel builds the tip of `main`: the "build" only writes
-   `version.txt` with the commit.
+Since 2026-12-12 the site is the Next.js app in `website/` (it replaced the hand-written `site/`).
+
+1. A pull request touching `website/` runs `.github/workflows/website.yml`: lint, types,
+   formatting, unit tests with coverage, a build, `pnpm audit`, and the end-to-end suite in Chromium
+   and WebKit, all against the in-browser mock of the API.
+2. On `main`, after all of that, the `deploy` job (GitHub environment `production`, which only
+   `main` can use) calls a Vercel deploy hook. Vercel builds the tip of `main` with the project's
+   own environment variables (`NEXT_PUBLIC_API_MODE=live`, the API at
+   `https://api.switchboard.scafffold.com`); `/version.txt` is the commit it was built from.
 3. The job polls `https://switchboard.scafffold.com/version.txt` until it shows the commit (or a
    later one), and fails after 10 minutes.
 
-Vercel's own Git deploys are off (`git.deploymentEnabled: false` in `site/vercel.json`), so
-nothing reaches production without passing the check.
+Vercel's own Git deploys are off (`git.deploymentEnabled: false` in `website/vercel.json`), so
+nothing reaches production without passing the checks.
 
 ## Rolling back
 
@@ -210,9 +213,10 @@ is closed to everyone.
   30 days sliding, set by the API host only. Site and API are same-site (scafffold.com), so it
   works without third-party cookies. Writes with the cookie must come from the site's origin, and
   `/mcp` never accepts the cookie (agents use Bearer tokens).
-- **A plain static site.** No frontend had landed on `main` when the API was ready, so `site/` is
-  hand-written HTML, CSS and one script, enough to sign up, see the Wrapped steps and manage the
-  account. A designed frontend can replace it; it only needs the API calls in `site/assets/app.js`.
+- **A plain static site first, then the designed one.** No frontend had landed on `main` when the
+  API was ready, so `site/` was hand-written HTML, CSS and one script. On 2026-12-12 the Next.js
+  app in `website/` replaced it, keeping every page and API call (`website/API_CONTRACT.md`) and
+  the same URLs (`/account` now redirects to `/dashboard`).
 - **Vercel deploy hook as the only CI secret.** A hook can only start a build of `main` for this one
   project, which is narrower than any Vercel token. It sits in a GitHub environment limited to
   `main`. It was created with the Vercel CLI and piped into `gh secret set`, so it was never shown.
