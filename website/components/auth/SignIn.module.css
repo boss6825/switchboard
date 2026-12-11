@@ -1,0 +1,81 @@
+.page {
+  min-height: calc(100svh - var(--nav-h));
+  display: grid;
+  place-items: center;
+  padding: 48px 24px calc(48px + env(safe-area-inset-bottom));
+}
+
+.card {
+  width: min(100%, 420px);
+  text-align: center;
+}
+
+.mascot {
+  display: block;
+  width: 72px;
+  height: auto;
+  margin: 0 auto 20px;
+  filter: drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 1px 0 #fff)
+    drop-shadow(0 -1px 0 #fff);
+}
+
+.title {
+  font: 500 clamp(26px, 4vw, 32px) / 1.2 var(--display);
+  letter-spacing: -0.02em;
+}
+
+.lead {
+  margin-top: 12px;
+  color: var(--text-muted);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.controls {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  margin-top: 28px;
+}
+
+.google {
+  min-height: 44px;
+  display: flex;
+  justify-content: center;
+}
+
+.error {
+  color: var(--danger);
+  font-size: 14px;
+}
+.error:empty {
+  display: none;
+}
+
+.hint {
+  color: var(--text-faint);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.webview {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  margin-top: 28px;
+  padding: 20px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  color: var(--text-dim);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.legal {
+  margin-top: 32px;
+  color: var(--text-faint);
+  font-size: 12px;
+  line-height: 1.6;
+}
