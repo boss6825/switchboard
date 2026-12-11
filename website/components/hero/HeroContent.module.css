@@ -1,0 +1,81 @@
+.content {
+  position: relative;
+  z-index: 2;
+  text-align: center;
+  max-width: 1100px;
+}
+
+/* thin white edge keeps the mascot's black outline readable on black */
+.mascot {
+  display: block;
+  /* sizes follow the window height too, so the hero stays above the fold */
+  width: clamp(78px, 14vh, 120px);
+  height: auto;
+  margin: 0 auto clamp(6px, 1.6vh, 16px);
+  filter: drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 1px 0 #fff)
+    drop-shadow(0 -1px 0 #fff);
+  animation: bob var(--bob-ms) ease-in-out infinite;
+  transition: filter var(--state-ms) ease;
+}
+.mascot[data-glow="true"] {
+  filter: drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 1px 0 #fff)
+    drop-shadow(0 -1px 0 #fff) drop-shadow(0 0 22px var(--wire));
+}
+@keyframes bob {
+  50% {
+    translate: 0 -6px;
+  }
+}
+
+.title {
+  font-family: var(--display);
+  font-size: clamp(34px, min(4.2vw, 7.8vh), 62px);
+  font-weight: 500;
+  letter-spacing: -0.025em;
+  line-height: 1.12;
+}
+.title em {
+  font-size: 1.17em;
+  letter-spacing: -0.015em;
+  line-height: 0.8;
+  padding-right: 0.04em;
+}
+
+.sub {
+  margin-top: clamp(12px, 2.4vh, 22px);
+  font-size: clamp(15px, 1.15vw, 17px);
+  line-height: 1.6;
+  letter-spacing: -0.005em;
+  color: var(--text-muted);
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 24px;
+  margin-top: clamp(12px, 2.4vh, 20px);
+  font-size: 13px;
+  color: var(--text-faint);
+}
+
+@media (max-width: 900px) {
+  .mascot {
+    width: 90px;
+  }
+}
+/* phones: let the headline wrap on its own, evenly */
+@media (max-width: 600px) {
+  .title {
+    text-wrap: balance;
+  }
+  .title br {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mascot {
+    animation: none;
+  }
+}

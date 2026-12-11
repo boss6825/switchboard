@@ -1,0 +1,90 @@
+.wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 100%;
+}
+
+.command {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 4px 5px 4px 16px;
+  border: 1px solid var(--green);
+  border-radius: 12px;
+  background: #000;
+  animation: pop var(--pop-ms) ease;
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    scale: 0.94;
+  }
+}
+
+.code {
+  min-width: 0;
+  overflow-x: auto; /* a long command scrolls inside its box, never off screen */
+  white-space: nowrap;
+  font: 500 13px var(--mono);
+  color: var(--green-bright);
+  user-select: all;
+  -webkit-user-select: all;
+}
+
+.button {
+  flex: none;
+  height: 34px;
+  min-width: 68px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--green);
+  color: #000;
+  font: 500 13px var(--sans);
+  cursor: pointer;
+}
+.button:hover {
+  background: var(--green-bright);
+}
+
+.status {
+  min-height: 0;
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+.status:empty {
+  display: none;
+}
+
+/* phones: full width, wraps inside its box, and a thumb-sized button */
+@media (max-width: 600px) {
+  .wrap {
+    width: 100%;
+  }
+  .command {
+    width: 100%;
+    gap: 10px;
+    padding: 6px 6px 6px 14px;
+  }
+  .code {
+    flex: 1;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: left;
+    font-size: 13px;
+  }
+  .button {
+    height: 44px;
+    min-width: 72px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .command {
+    animation: none;
+  }
+}

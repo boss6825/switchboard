@@ -1,0 +1,72 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { copyMessages } from "@/content/site";
+import styles from "./CopyCommand.module.css";
+
+/** Phones, tablets and other touch-first devices, where the command is pasted on a computer later. */
+export const PHONE_QUERY = "(max-width: 600px), (pointer: coarse)";
+export const FEEDBACK_MS = 2000;
+
+type State = "idle" | "copied" | "fallback";
+
+/** The install command with a Copy button. Falls back to selecting the text when the clipboard is blocked. */
+export function CopyCommand({ command }: { command: string }) {
+  const [state, setState] = useState<State>("idle");
+  const [phone, setPhone] = useState(false);
+  const code = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const query = matchMedia(PHONE_QUERY);
+    const update = () => setPhone(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+
+  useEffect(() => {
+    if (state === "idle") return;
+    const timer = setTimeout(() => setState("idle"), FEEDBACK_MS);
+    return () => clearTimeout(timer);
+  }, [state]);
+
+  async function copy() {
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error("no clipboard");
+      await navigator.clipboard.writeText(command);
+      setState("copied");
+    } catch {
+      // some in-app browsers block the clipboard: select the text so it can be copied by hand
+      const selection = getSelection();
+      if (selection && code.current) selection.selectAllChildren(code.current);
+      setState("fallback");
+    }
+  }
+
+  const message =
+    state === "copied"
+      ? phone
+        ? copyMessages.copiedPhone
+        : copyMessages.copiedDesktop
+      : state === "fallback"
+        ? phone
+          ? copyMessages.fallback
+          : copyMessages.fallbackDesktop
+        : "";
+
+  return (
+    <div className={styles.wrap} data-hero-block>
+      <div className={styles.command}>
+        <code ref={code} className={styles.code}>
+          {command}
+        </code>
+        <button type="button" className={styles.button} onClick={copy} aria-describedby="copy-status">
+          {state === "copied" && !phone ? copyMessages.copiedDesktop : copyMessages.idle}
+        </button>
+      </div>
+      <p id="copy-status" className={styles.status} role="status" aria-live="polite">
+        {phone || state === "fallback" ? message : ""}
+      </p>
+    </div>
+  );
+}

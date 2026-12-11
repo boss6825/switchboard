@@ -1,0 +1,102 @@
+.agent {
+  position: absolute;
+  /* orbit layouts: placed by CSS from px at reference size and the parent's --scale */
+  left: calc(50% + var(--desktop-x, 0) * var(--scale));
+  top: calc(50% + var(--desktop-y, 0) * var(--scale));
+  width: var(--node-size);
+  height: var(--node-size);
+  margin: calc(var(--node-size) / -2) 0 0 calc(var(--node-size) / -2); /* centre on its point */
+  display: grid;
+  place-items: center;
+  background: var(--node-bg);
+  border: 1.5px solid var(--node-ring);
+  border-radius: 50%;
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  transition:
+    border-color var(--state-ms) ease,
+    box-shadow var(--state-ms) ease,
+    scale 0.18s ease;
+}
+
+.icon {
+  width: 56%;
+  height: 56%;
+  pointer-events: none;
+  transition:
+    filter var(--state-ms) ease,
+    opacity var(--state-ms) ease;
+}
+.mono .icon {
+  filter: invert(1); /* black SVG -> white */
+}
+
+.agent:hover {
+  scale: 1.1;
+}
+.held {
+  cursor: grabbing;
+  scale: 1.1;
+}
+
+.working {
+  border-color: var(--wire);
+  box-shadow:
+    0 0 0 6px rgba(30, 215, 96, 0.13),
+    0 0 30px rgba(30, 215, 96, 0.55);
+}
+.limited {
+  border-color: var(--limit);
+}
+.limited .icon {
+  filter: grayscale(1);
+  opacity: 0.32;
+}
+.limited.mono .icon {
+  filter: invert(1) grayscale(1);
+}
+
+.tag {
+  position: absolute;
+  top: calc(100% - 7px);
+  left: 50%;
+  translate: -50% 4px;
+  padding: 1px 7px;
+  border: 1px solid #383838;
+  border-radius: 999px;
+  background: #0c0c0c;
+  font: 500 10px/1.5 var(--mono);
+  color: #b0b0b0;
+  opacity: 0;
+  transition:
+    opacity var(--state-ms) ease,
+    translate var(--state-ms) ease;
+}
+.limited .tag {
+  opacity: 1;
+  translate: -50% 0;
+}
+
+/* layout breakpoints: keep in sync with LAYOUT_QUERIES in lib/hero/data.ts */
+@media (max-width: 900px) {
+  .agent {
+    --node-size: 52px;
+    left: calc(50% + var(--tablet-x, 0) * var(--scale));
+    top: calc(50% + var(--tablet-y, 0) * var(--scale));
+  }
+}
+/* phones: the positions depend on the mascot and text, so the script places the jacks;
+   they stay hidden until it has */
+@media (max-width: 600px) {
+  .agent {
+    --node-size: 44px;
+    left: 0;
+    top: 0;
+    opacity: 0;
+  }
+  .placed {
+    opacity: 1;
+  }
+}
