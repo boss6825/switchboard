@@ -25,7 +25,6 @@ export default async function OpengraphImage() {
         color: "#fff",
       }}
     >
-      {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={src} width={150} height={154} alt="" />
       <div
         style={{

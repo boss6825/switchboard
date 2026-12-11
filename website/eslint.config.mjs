@@ -10,6 +10,12 @@ const config = [
     rules: { "@next/next/no-img-element": "off" },
   },
   {
+    // the OG image is drawn by next/og, which takes a plain <img>; next/image doesn't apply there.
+    // (The rule already skips this file on Linux but not on Windows, so an inline comment fails one or the other.)
+    files: ["app/opengraph-image.tsx"],
+    rules: { "@next/next/no-img-element": "off" },
+  },
+  {
     ignores: [
       ".next/**",
       "node_modules/**",
