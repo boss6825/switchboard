@@ -81,3 +81,88 @@
     animation: none;
   }
 }
+
+/* "coming soon" pill: sparkles, and opens its details on hover or focus */
+.soon {
+  position: relative;
+  display: inline-block;
+  margin-bottom: clamp(8px, 1.6vh, 16px);
+  z-index: 3;
+}
+.soonPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 14px;
+  border: 1px solid var(--green);
+  border-radius: 999px;
+  background: linear-gradient(
+      110deg,
+      rgba(29, 185, 84, 0.08) 30%,
+      rgba(30, 215, 96, 0.28) 50%,
+      rgba(29, 185, 84, 0.08) 70%
+    )
+    0 0 / 250% 100%;
+  color: var(--green-bright);
+  font: 500 13px var(--sans);
+  cursor: default;
+  animation: shimmer 3.2s linear infinite;
+  box-shadow: 0 0 18px rgba(30, 215, 96, 0.18);
+}
+.sparkle {
+  display: inline-block;
+  animation: twinkle 1.6s ease-in-out infinite;
+}
+.soonCard {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 50%;
+  width: min(360px, 86vw);
+  padding: 16px 18px;
+  display: grid;
+  gap: 6px;
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #0a0a0a;
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 1.55;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
+  opacity: 0;
+  visibility: hidden;
+  translate: -50% -4px;
+  transition:
+    opacity 0.18s ease,
+    translate 0.18s ease,
+    visibility 0.18s;
+}
+.soonCard strong {
+  color: var(--text);
+  font-weight: 500;
+}
+.soon:hover .soonCard,
+.soon:focus-within .soonCard {
+  opacity: 1;
+  visibility: visible;
+  translate: -50% 0;
+}
+@keyframes shimmer {
+  to {
+    background-position: -250% 0;
+  }
+}
+@keyframes twinkle {
+  50% {
+    opacity: 0.35;
+    scale: 0.7;
+    rotate: 45deg;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .soonPill,
+  .sparkle {
+    animation: none;
+  }
+}

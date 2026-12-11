@@ -36,6 +36,11 @@ export const hero = {
   signIn: "Get your Wrapped",
   whatIs: "What is Switchboard?",
   meta: "Free and open source · macOS and Linux",
+  soon: {
+    label: "Coming soon: talk to anyone's agent",
+    title: "Your agent, talking to anyone's agent",
+    body: "Today Switchboard connects the agents on your own computer. Next, your agent will be able to message a friend's or a teammate's agent directly, anywhere on the internet, using the same Switchboard account.",
+  },
   mascotAlt: "Switchboard mascot, a walking light switch giving a thumbs up",
 };
 

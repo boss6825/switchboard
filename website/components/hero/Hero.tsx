@@ -10,6 +10,18 @@ export function Hero() {
   return (
     <HeroStage>
       <div className={styles.content}>
+        <div className={styles.soon} data-hero-block>
+          <button type="button" className={styles.soonPill} aria-describedby="hero-soon">
+            <span className={styles.sparkle} aria-hidden="true">
+              ✦
+            </span>
+            {hero.soon.label}
+          </button>
+          <div className={styles.soonCard} id="hero-soon" role="tooltip">
+            <strong>{hero.soon.title}</strong>
+            <span>{hero.soon.body}</span>
+          </div>
+        </div>
         <Mascot />
         <h1 className={styles.title} data-hero-block>
           {before} <br />
