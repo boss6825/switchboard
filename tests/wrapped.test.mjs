@@ -99,7 +99,7 @@ test("wrapped scans every agent, writes the brief, and renders cards without a b
   assert.ok(res.cards.includes("honeytrap"), "the honeytrap card has a counted fallback");
   // Cards go to a folder people can find (Downloads, or home when there is none), not ~/.switchboard.
   assert.equal(path.basename(path.dirname(res.page)), "Switchboard Wrapped 2026");
-  assert.ok(!res.page.includes(".switchboard"), res.page);
+  assert.equal(path.dirname(path.dirname(res.page)), s.home);
   assert.match(res.pageUrl, /^file:\/\/.*Switchboard%20Wrapped%202026\/index\.html$/);
 
   // With the agent's persona, every card is there, and swears are shown as typed.

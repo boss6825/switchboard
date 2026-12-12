@@ -442,6 +442,15 @@ export function readText(file) {
   die(`cannot read ${file}: needs Node 22.15+ or the zstd command`);
 }
 
+// Optional system files such as desktop settings and word lists may be absent or unreadable.
+export function readOptionalText(file) {
+  try {
+    return fs.readFileSync(file, "utf8");
+  } catch {
+    return "";
+  }
+}
+
 // Read only the first `bytes` of a file (for cheap header scans of big transcripts).
 export function readHead(file, bytes = 262144) {
   if (file.endsWith(".zst")) return readText(file).slice(0, bytes);

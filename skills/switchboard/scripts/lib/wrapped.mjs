@@ -18,7 +18,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { SB_HOME } from "./config.mjs";
 import { agent as getAgent, allAgents, agentNames } from "./agents/index.mjs";
-import { die, usage, parseArgs, readJSON, writeJSON, readText, tilde, which, exists, home, CLI } from "./util.mjs";
+import { die, usage, parseArgs, readJSON, writeJSON, readOptionalText, tilde, which, exists, home, CLI } from "./util.mjs";
 import { bold, dim, cyan } from "./ui.mjs";
 import { scan, sample, windowFor, prettyModel } from "./wrapped-stats.mjs";
 import { buildCards, pageHtml, duration } from "./wrapped-cards.mjs";
@@ -44,7 +44,7 @@ function dirFor(o, win) {
 export function downloadsDir() {
   if (process.platform === "linux") {
     // XDG_DOWNLOAD_DIR="$HOME/Downloads" in ~/.config/user-dirs.dirs, if the desktop set one.
-    const m = /^XDG_DOWNLOAD_DIR="?([^"\n]+)"?/m.exec(readText(home(".config", "user-dirs.dirs")) || "");
+    const m = /^XDG_DOWNLOAD_DIR="?([^"\n]+)"?/m.exec(readOptionalText(home(".config", "user-dirs.dirs")));
     if (m) {
       const p = m[1].replace(/^\$HOME/, home());
       if (exists(p)) return p;

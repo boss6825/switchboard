@@ -8,7 +8,7 @@
 import path from "node:path";
 import { allAgents } from "./agents/index.mjs";
 import { repoRoot, git } from "./git.mjs";
-import { readText, exists, home } from "./util.mjs";
+import { readText, readOptionalText, exists, home } from "./util.mjs";
 
 const MIN = 60 * 1000;
 const IDLE = 15 * MIN; // a longer gap between two events is a break, not work
@@ -252,13 +252,7 @@ function dictionary() {
   if (DICT !== undefined) return DICT;
   DICT = null;
   for (const f of ["/usr/share/dict/words", "/usr/dict/words"]) {
-    let txt;
-    try {
-      txt = readText(f);
-    } catch {
-      // System dictionaries are optional. Try the next path, then use agent words alone.
-      continue;
-    }
+    const txt = readOptionalText(f);
     if (txt) {
       DICT = new Set(txt.toLowerCase().split(/\r?\n/));
       break;
