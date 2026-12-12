@@ -22,6 +22,7 @@
     "verify": "pnpm lint && pnpm typecheck && pnpm format:check && pnpm test:coverage && pnpm build && pnpm test:e2e"
   },
   "dependencies": {
+    "@vercel/analytics": "^2.0.1",
     "next": "16.5.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
