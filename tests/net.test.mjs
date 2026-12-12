@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { sandbox, SB } from "./helpers.mjs";
+import { sandbox, SB, WIN } from "./helpers.mjs";
 
 // The relay needs node:sqlite (Node 22.13+); skip on older Node instead of failing.
 let startRelay = null;
@@ -59,7 +59,10 @@ test("signup saves two private tokens; whoami reports them; a second signup is r
   assert.match(up.stdout, /Signed up as @alice/);
   for (const name of ["SWITCHBOARD_NET_TOKEN", "SWITCHBOARD_NET_PERSON_TOKEN"]) {
     const file = path.join(alice.env.SWITCHBOARD_HOME, "secrets", name);
-    assert.equal(fs.statSync(file).mode & 0o777, 0o600, name);
+    const stat = fs.statSync(file);
+    assert.ok(stat.isFile() && stat.size > 0, name);
+    // Windows uses ACLs and does not report POSIX owner-only mode bits.
+    if (!WIN) assert.equal(stat.mode & 0o777, 0o600, name);
   }
   assert.match(fs.readFileSync(path.join(alice.env.SWITCHBOARD_HOME, "secrets", "SWITCHBOARD_NET_TOKEN"), "utf8"), /^swa_/);
   const who = await alice.net(["whoami"]);
