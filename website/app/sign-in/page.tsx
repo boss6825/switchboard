@@ -1,3 +1,4 @@
+import { WrappedPrompt } from "@/components/wrapped/WrappedPrompt";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -29,6 +30,9 @@ export default function SignInPage() {
           <Suspense fallback={<div className={styles.controls} aria-busy="true" />}>
             <SignInPanel />
           </Suspense>
+          <div style={{ marginTop: 20 }}>
+            <WrappedPrompt align="center" />
+          </div>
           <p className={styles.legal}>
             By signing in you agree to the <Link href="/terms">terms</Link>. We keep your email and the handle
             you pick, nothing from your machine. <Link href="/privacy">Privacy</Link>.

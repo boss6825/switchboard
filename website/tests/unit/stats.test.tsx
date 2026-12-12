@@ -1,5 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { StatsBoard } from "@/components/stats/StatsBoard";
 import { COUNTER_URL } from "@/content/site";
 import {
@@ -11,6 +11,8 @@ import {
   topSources,
   type Stats,
 } from "@/lib/stats/counter";
+
+import { stubMatchMedia } from "./setup";
 
 const at = "2026-12-12T09:30:00.000Z";
 const stats = (over: Partial<Stats> = {}): Stats => ({
@@ -138,6 +140,9 @@ describe("fetchStats", () => {
 });
 
 describe("StatsBoard", () => {
+  beforeEach(() => {
+    stubMatchMedia(() => false);
+  });
   it("without numbers: says the count isn't available, and still explains how it is counted", () => {
     render(<StatsBoard stats={null} />);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Installed on this many computers");

@@ -3,8 +3,8 @@
 import Image from "next/image";
 import { useRef, useState } from "react";
 import { AccountGate } from "@/components/dashboard/AccountGate";
-import { CopyCommand } from "@/components/ui/CopyCommand";
-import { INSTALL_COMMAND, WRAPPED_PATH, wrapped } from "@/content/site";
+import { WrappedPrompt } from "@/components/wrapped/WrappedPrompt";
+import { WRAPPED_PATH, wrapped } from "@/content/site";
 import styles from "./WrappedPreview.module.css";
 
 const { preview } = wrapped;
@@ -93,12 +93,8 @@ export function WrappedPreview() {
             <div className={styles.setup}>
               <ol>
                 <li>
-                  <p>{preview.install}</p>
-                  <CopyCommand align="stretch" command={INSTALL_COMMAND} />
-                </li>
-                <li>
                   <p>{preview.ask}</p>
-                  <CopyCommand align="stretch" command={wrapped.sayPhrase} phoneMessage={preview.copied} />
+                  <WrappedPrompt align="stretch" />
                 </li>
               </ol>
               <p>{preview.finish}</p>

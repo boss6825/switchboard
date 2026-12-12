@@ -11,7 +11,7 @@ import { Hero } from "@/components/hero/Hero";
 import { Footer } from "@/components/ui/Footer";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Wrapped } from "@/components/wrapped/Wrapped";
-import { CONTACT_EMAIL, COUNTER_URL, INSTALL_COMMAND, about, footer, hero, wrapped } from "@/content/site";
+import { CONTACT_EMAIL, COUNTER_URL, about, footer, hero, wrapped } from "@/content/site";
 import { api } from "@/lib/api";
 import { mockAccount } from "@/lib/api/mock";
 import { auth } from "@/lib/auth";
@@ -42,7 +42,7 @@ describe("landing page sections", () => {
     );
   });
 
-  it("wrapped: the statement, three steps with the command and phrase, and the facts", () => {
+  it("wrapped: the statement, three steps with a single prompt, and the facts", () => {
     render(<Wrapped />);
     const section = screen.getByRole("region", { name: wrapped.eyebrow });
     expect(section).toHaveAttribute("id", "wrapped");
@@ -53,8 +53,11 @@ describe("landing page sections", () => {
       ...wrapped.steps.map((s) => s.title),
       ...wrapped.facts.map((f) => f.title),
     ]);
-    expect(screen.getByText(INSTALL_COMMAND)).toBeInTheDocument();
-    expect(screen.getByText(wrapped.sayPhrase)).toBeInTheDocument();
+    expect(within(section).getByRole("button", { name: "Copy prompt" })).toBeVisible();
+    expect(within(section).getByText("Read full prompt").nextElementSibling?.textContent).toBe(
+      wrapped.prompt,
+    );
+    expect(screen.getByText(wrapped.steps[0].body)).toBeInTheDocument();
   });
 
   it("wrapped CTA: sign in when signed out, the preview when signed in", async () => {

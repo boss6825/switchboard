@@ -1,3 +1,4 @@
+import { WrappedPrompt } from "@/components/wrapped/WrappedPrompt";
 import Link from "next/link";
 import { INSTALL_COMMAND, REPO_URL } from "@/content/site";
 import { last30Days, osSplit, topSources, type Stats } from "@/lib/stats/counter";
@@ -86,6 +87,9 @@ function Board({ stats }: { stats: Stats }) {
           <p>{os ? `on ${os.top}${os.next ? `, then ${os.next}` : ""}` : "by operating system"}</p>
         </div>
       </section>
+      <div style={{ marginTop: 20 }}>
+        <WrappedPrompt align="center" />
+      </div>
 
       <section className={styles.section}>
         <h2>New machines, last 30 days</h2>

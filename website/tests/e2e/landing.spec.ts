@@ -88,15 +88,18 @@ test.describe("landing page", () => {
       "href",
       "/sign-in?next=%2Fwrapped",
     );
-    await expect(wrapped.getByText("npx -y switchboard-pro install")).toBeVisible();
+    await expect(wrapped.getByText("Choose your agents")).toBeVisible();
     await wrapped.getByRole("link", { name: "Get your Wrapped" }).click();
     await expect(page).toHaveURL(/\/sign-in\?next=%2Fwrapped$/);
     await hydrated(page, '[data-testid="mock-sign-in"]');
     await page.getByTestId("mock-sign-in").click();
     await expect(page).toHaveURL(/\/wrapped$/);
     await expect(page.getByRole("heading", { name: "Your code, Wrapped." })).toBeVisible();
-    await expect(page.getByText("Make my Switchboard Wrapped")).toBeVisible();
-    await expect(page.getByText("npx -y switchboard-pro install")).toBeVisible();
+    await expect(page.getByText("Make my Switchboard Wrapped", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Copy prompt" })).toBeVisible();
+    await page.getByText("Read full prompt").click();
+    await expect(page.getByText(/npx -y switchboard-pro@latest wrapped render --json/)).toBeVisible();
+    await noHorizontalOverflow(page);
     const deck = page.getByRole("region", { name: "Sample Wrapped cards" });
     await expect(deck.getByRole("img")).toHaveAccessibleName(/Codex led/);
     await deck.getByRole("button", { name: "Next sample" }).click();

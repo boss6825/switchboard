@@ -36,8 +36,8 @@ it("on a phone, tells you to paste the prompt into your coding agent", async () 
   const user = userEvent.setup();
   render(<WrappedPage />);
   const prompt = (await screen.findByText(wrapped.sayPhrase)).closest("li")!;
-  await user.click(within(prompt).getByRole("button", { name: "Copy" }));
-  expect(await navigator.clipboard.readText()).toBe(wrapped.sayPhrase);
+  await user.click(within(prompt).getByRole("button", { name: "Copy prompt" }));
+  expect(await navigator.clipboard.readText()).toBe(wrapped.prompt);
   expect(within(prompt).getByRole("status")).toHaveTextContent(wrapped.preview.copied);
 });
 
@@ -53,4 +53,13 @@ it("swipes through samples but ignores a cancelled drag", async () => {
   fireEvent.pointerDown(stack, { clientX: 160 });
   fireEvent.pointerUp(stack, { clientX: 10 });
   expect(screen.getByRole("img")).toHaveAccessibleName(/246 hours/);
+});
+
+it("reveals and selects the whole prompt when clipboard access is blocked", async () => {
+  const user = userEvent.setup();
+  vi.spyOn(navigator.clipboard, "writeText").mockRejectedValueOnce(new Error("blocked"));
+  render(<WrappedPage />);
+  await user.click(await screen.findByRole("button", { name: "Copy prompt" }));
+  expect(getSelection()?.toString()).toBe(wrapped.prompt);
+  expect(screen.getByText("Read full prompt").closest("details")).toHaveAttribute("open");
 });

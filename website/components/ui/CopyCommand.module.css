@@ -98,3 +98,26 @@
     animation: none;
   }
 }
+
+.label {
+  font: 500 14px/1.4 var(--sans);
+  color: var(--green-bright);
+  overflow-wrap: anywhere;
+}
+.prompt {
+  margin-top: 10px;
+  color: var(--text-dim);
+  font-size: 14px;
+  text-align: left;
+}
+.prompt summary {
+  cursor: pointer;
+}
+.prompt code {
+  display: block;
+  margin-top: 12px;
+  font: 400 14px/1.55 var(--sans);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: all;
+}

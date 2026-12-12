@@ -1,4 +1,5 @@
-import { INSTALL_COMMAND, wrapped } from "@/content/site";
+import { WrappedPrompt } from "@/components/wrapped/WrappedPrompt";
+import { wrapped } from "@/content/site";
 import about from "@/components/about/About.module.css";
 import { WrappedCta } from "./WrappedCta";
 import styles from "./Wrapped.module.css";
@@ -19,14 +20,15 @@ export function Wrapped() {
         </h2>
         <p className={styles.lead}>{wrapped.lead}</p>
         <WrappedCta />
+        <div style={{ marginTop: 20 }}>
+          <WrappedPrompt align="start" />
+        </div>
         <ol className={about.columns}>
           {wrapped.steps.map((step, i) => (
             <li className={about.column} key={step.title}>
               <span aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
               <h3>{step.title}</h3>
               <p>{step.body}</p>
-              {i === 0 && <code className={styles.code}>{INSTALL_COMMAND}</code>}
-              {i === 1 && <code className={styles.code}>{wrapped.sayPhrase}</code>}
             </li>
           ))}
         </ol>

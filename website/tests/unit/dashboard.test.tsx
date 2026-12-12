@@ -7,7 +7,7 @@ import { DashboardApp } from "@/components/dashboard/DashboardApp";
 import { formatSeen, isoDate, providerName } from "@/components/dashboard/format";
 import { ProfileHeader } from "@/components/dashboard/ProfileHeader";
 import { WrappedPanel } from "@/components/dashboard/WrappedPanel";
-import { INSTALL_COMMAND, wrapped } from "@/content/site";
+import { wrapped } from "@/content/site";
 import { api, ApiError, type Account } from "@/lib/api";
 import { MOCK_SCENARIO_COOKIE, mockAccount } from "@/lib/api/mock";
 import { auth } from "@/lib/auth";
@@ -346,12 +346,12 @@ describe("profile header and sign out", () => {
 });
 
 describe("the Wrapped panel", () => {
-  it("the three steps, with the install command to copy", () => {
+  it("the three steps, with the full prompt to copy", () => {
     render(<WrappedPanel welcome={false} />);
     expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Get your Wrapped");
     for (const step of wrapped.steps) expect(screen.getByText(step.title)).toBeInTheDocument();
-    expect(screen.getByText(INSTALL_COMMAND)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Copy" })).toBeInTheDocument();
+    expect(screen.getByText(/switchboard-pro@latest install$/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Copy prompt" })).toBeInTheDocument();
     expect(screen.getByText(wrapped.sayPhrase)).toBeInTheDocument();
     expect(screen.getByText("Run it by hand instead")).toBeInTheDocument();
   });
