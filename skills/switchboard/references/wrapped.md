@@ -33,7 +33,8 @@ year. All are redacted (keys, tokens, emails, phone numbers, home paths). Swears
 
 ## The cards
 
-In order: most used agent, hours (24 lamps and the peak hour), longest run and most agents at once,
+In order: what the year's tokens would have cost at API prices (card 1), most used agent, tokens
+burned with a six-step ladder: Beginner, Intermediate (10M), OG (100M), WTF (1B), Insane (5B), Lightspeed (20B) (card 3), hours (24 lamps and the peak hour), longest run and most agents at once,
 catchphrase and nags, rage (swears and the crash-out), will AI spare you (survival odds and the
 agents' quotes), alter ego (a film character, plus a cartoon or anime character, a figure from
 mythology and a spirit animal), project of the year with a special mention and the top five
@@ -71,6 +72,29 @@ lists the missing fields.
   customer data, plus commits shipped and night hours. A joke, as the card says.
 
 Times are in the machine's time zone.
+
+## Tokens and cost
+
+The cost and tokens cards count every model call the agents logged, the way t3code's usage view
+does (`lib/wrapped-usage.mjs`):
+
+- **Claude Code**: `message.usage` on each reply in `~/.claude/projects/**/*.jsonl`, sub-agents and
+  advisor calls included. A reply is counted once by message id + request id across all files.
+- **Codex**: `token_usage_record` lines in `~/.codex/sessions` and `archived_sessions` (`.jsonl` and
+  `.jsonl.zst`); older files use the change in `token_count` totals. Cached input is inside Codex's
+  input count, so it is taken out of "fresh input".
+- **OpenCode**: tokens and OpenCode's own cost on each assistant message in `opencode.db`.
+- **Antigravity**: protobuf usage blobs in each chat's SQLite file under `~/.gemini/antigravity*/`.
+- **Cursor**: keeps no token counts on disk. Set `CURSOR_API_KEY` (a key you make in Cursor's
+  dashboard) and the scan reads your usage history from Cursor's API, with Cursor's own prices.
+  The editor's sign-in is never read. Without the key, Cursor is left out and the scan says so.
+
+**Processed tokens** = fresh input + cache reads + cache writes + output (reasoning is part of
+output). **Cost** is an API estimate: tokens times the public prices in LiteLLM's price list,
+fetched once a day into `~/.switchboard/model-prices-v1.json` (no data about you is sent). It is
+not what a subscription charged. Cache writes kept for an hour, long prompts and fast mode use
+their own rates. **Cache savings** = cache reads × (input price − cache-read price).
+`--no-usage` skips the count; `SWITCHBOARD_OFFLINE=1` skips the price fetch and the Cursor API.
 
 ## Asking the other agents
 

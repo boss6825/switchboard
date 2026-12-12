@@ -215,10 +215,11 @@ export function sandbox({ agents = ["claude", "codex", "cursor", "opencode", "an
 
   const argsLog = path.join(root, "args.log");
   const env = {
-    ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(CLAUDE|CODEX|CURSOR|OPENCODE|SWITCHBOARD|ANTHROPIC|AGY_|GEMINI)/.test(k))),
+    ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(CLAUDE|CODEX|CURSOR|OPENCODE|SWITCHBOARD|ANTHROPIC|AGY_|GEMINI|ANTIGRAVITY)/.test(k))),
     // Only the fakes, node, and system tools: real agent CLIs on this machine must not leak in.
     PATH: [bin, path.dirname(process.execPath), ...systemDirs()].join(path.delimiter),
     SWITCHBOARD_STRICT_PATH: "1",
+    SWITCHBOARD_OFFLINE: "1", // no price-list fetch from Wrapped's token count
     SWITCHBOARD_USER_HOME: home,
     SWITCHBOARD_HOME: path.join(home, ".switchboard"),
     SWITCHBOARD_CLAUDE_DESKTOP_DIR: path.join(home, "desktop-sessions"),

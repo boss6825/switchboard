@@ -5,10 +5,40 @@
 // The look borrows from a telephone exchange, which is what a switchboard was:
 // indicator lamps that light when a line is busy, and patch cords between jacks.
 
+import { prettyModel } from "./wrapped-stats.mjs";
+
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const n = (x) => Number(x || 0).toLocaleString("en-US");
 const pct = (x) => `${Math.round((x || 0) * 100)}%`;
+// Dollars, as API prices are quoted: "$2,233.14"; whole dollars from $1,000 up.
+export const money = (x, { cents } = {}) => {
+  const v = Number(x || 0);
+  const c = cents ?? v < 1000;
+  return `$${v.toLocaleString("en-US", { minimumFractionDigits: c ? 2 : 0, maximumFractionDigits: c ? 2 : 0 })}`;
+};
+// 4173131447 -> "4.17B", 18370921 -> "18.4M", 782422 -> "782K".
+export const compact = (x) => {
+  const v = Number(x || 0);
+  for (const [d, u] of [[1e12, "T"], [1e9, "B"], [1e6, "M"], [1e3, "K"]]) {
+    if (v >= d) {
+      const q = v / d;
+      return `${q >= 100 ? Math.round(q) : q >= 10 ? q.toFixed(1).replace(/\.0$/, "") : q.toFixed(2).replace(/\.?0+$/, "")}${u}`;
+    }
+  }
+  return String(Math.round(v));
+};
+
+// The tokens card's ladder: one rung per tier, so two people can compare at a glance.
+export const BURN_TIERS = [
+  [0, "Beginner"],
+  [10e6, "Intermediate"],
+  [100e6, "OG"],
+  [1e9, "WTF"],
+  [5e9, "Insane"],
+  [20e9, "Lightspeed"],
+];
+export const burnTier = (tokens) => BURN_TIERS.reduce((t, x, i) => (tokens >= x[0] ? i : t), 0);
 
 export const THEMES = {
   blue: { bg: "#2335E8", fg: "#ECE8FF", accent: "#FFC21A", lampOff: "rgba(236,232,255,.16)" },
@@ -95,6 +125,21 @@ function yearMap(stats) {
   return `<figure class="year"><figcaption>Heat map of ${esc(cap)}: one lamp per day, brighter on days with more prompts</figcaption><div class="weeks" style="--w:${cols.length}">${cols.join("")}</div><div class="months" style="--w:${cols.length}">${labels.map(([w, m]) => `<b style="grid-column:${w + 1}">${m}</b>`).join("")}</div></figure>`;
 }
 
+// Five lamps, lit up to the tier reached, each named under its lamp.
+function ladder(tokens) {
+  const at = burnTier(tokens);
+  return `<div class="ladder">${BURN_TIERS.map(([min, name], i) => `<div class="${i <= at ? "on" : ""}${i === at ? " at" : ""}"><span class="lamp${i <= at ? " on" : ""}" style="--g:${i <= at ? 1 : 0};--s:46px"></span><b>${esc(name)}</b><small>${min ? `${compact(min)}+` : "start"}</small></div>`).join("")}</div>`;
+}
+
+// One bar split by kind of token (or dollar), with a legend under it.
+function split(parts, fmt) {
+  const total = parts.reduce((t, p) => t + p.value, 0) || 1;
+  return `<div class="split"><div class="bar">${parts
+    .filter((p) => p.value > 0)
+    .map((p) => `<i class="${p.cls}" style="flex:${Math.max(p.value / total, 0.012).toFixed(4)}" title="${esc(p.label)}"></i>`)
+    .join("")}</div><ul>${parts.map((p) => `<li><i class="${p.cls}"></i>${esc(p.label)} <b>${esc(fmt(p.value))}</b></li>`).join("")}</ul></div>`;
+}
+
 function card({ id, theme, question, answer, answerMax = 230, body, panel = "", note = "" }) {
   return { id, theme, question, answer, answerMax, body, panel, note };
 }
@@ -108,6 +153,34 @@ export function buildCards(stats, persona = {}) {
   const T = stats.totals;
   const out = [];
   const agents = stats.agents.filter((a) => a.prompts > 0);
+
+  const U = stats.usage;
+  const thisYear = stats.window.label === String(new Date().getFullYear());
+  const when = thisYear ? "this year" : stats.window.label === "all-time" ? "so far" : `in ${stats.window.title}`;
+  const spenders = (U?.agents || []).filter((a) => a.cost > 0 || a.tokens > 0);
+
+  // The flex cards: what the tokens would have cost at API prices (first), and
+  // how many there were (third, after the top agents).
+  if (U?.total?.cost > 0) {
+    const perDay = U.total.cost / Math.max(1, U.total.activeDays);
+    const top = U.models[0];
+    out.push(
+      card({
+        id: "cost",
+        theme: "amber",
+        question: `Your agent bill ${when}, at API prices`,
+        answer: money(U.total.cost, { cents: false }),
+        body:
+          P.captions?.cost ||
+          `That is ${money(perDay)} for every day you coded, and the prompt cache saved you another ${money(U.total.savings, { cents: false })}.`,
+        panel: `${cords(spenders.slice(0, 5).map((a) => ({ label: a.label, value: a.cost, shown: money(a.cost, { cents: a.cost < 10 }) })))}${facts([
+          [`Priciest day, ${U.priciestDay?.day}`, U.priciestDay ? money(U.priciestDay.cost) : null],
+          ["Costliest model", top ? `${prettyModel(top.id) || top.id}, ${money(top.cost, { cents: false })}` : null],
+          ["Model calls", n(U.total.calls)],
+        ])}`,
+      }),
+    );
+  }
 
   // 1. Top agents, ranked like top artists.
   if (agents.length) {
@@ -123,6 +196,36 @@ export function buildCards(stats, persona = {}) {
         answer: lead.label,
         body: P.captions?.topAgents || `${pct(share)} of your prompts went to ${lead.label}.${second ? ` ${second.label} was the backup line.` : ""}${model ? ` Favorite model: ${model.name}.` : ""}`,
         panel: cords(agents.slice(0, 5).map((a) => ({ label: a.label, value: a.prompts, shown: `${n(a.prompts)} prompts` }))),
+      }),
+    );
+  }
+
+  if (U?.total?.tokens > 0) {
+    const T2 = U.total;
+    const tier = BURN_TIERS[burnTier(T2.tokens)][1];
+    const hungriest = [...spenders].sort((x, y) => y.tokens - x.tokens)[0];
+    out.push(
+      card({
+        id: "tokens",
+        theme: "red",
+        question: `Tokens you burned ${when}`,
+        answer: compact(T2.tokens),
+        body:
+          P.captions?.tokens ||
+          `${tier} level. ${pct(T2.cacheRead / T2.tokens)} of it your agents read back from the cache; they wrote ${compact(T2.output)} tokens of their own.`,
+        panel: `${ladder(T2.tokens)}${split(
+          [
+            { label: "Cache read", value: T2.cacheRead, cls: "k1" },
+            { label: "Cache write", value: T2.cacheWrite, cls: "k2" },
+            { label: "Fresh input", value: T2.input, cls: "k3" },
+            { label: "Output", value: T2.output, cls: "k4" },
+          ],
+          compact,
+        )}${facts([
+          [`Biggest day, ${U.biggestDay?.day}`, U.biggestDay ? `${compact(U.biggestDay.tokens)} tokens` : null],
+          [`Hungriest agent, ${hungriest ? compact(hungriest.tokens) : ""}`, hungriest?.label],
+          ["Chats", n(T2.sessions)],
+        ])}`,
       }),
     );
   }
@@ -431,6 +534,19 @@ body{background:#1a1a1a;font-family:'Instrument Sans','Helvetica Neue',Arial,san
 .year i.on{background:color-mix(in srgb,var(--accent) calc(var(--g)*100%),var(--lampOff));box-shadow:0 0 calc(var(--g)*12px) color-mix(in srgb,var(--accent) calc(var(--g)*80%),transparent)}
 .year .months{display:grid;grid-template-columns:repeat(var(--w),1fr);font-size:20px;font-weight:600;opacity:.75;margin-top:8px;white-space:nowrap}
 .year .months b{font-weight:600}
+.ladder{display:flex;justify-content:space-between;gap:12px;margin-bottom:38px}
+.ladder div{display:flex;flex-direction:column;align-items:flex-start;gap:10px;opacity:.55}
+.ladder div.on{opacity:1}
+.ladder b{font-family:'Big Shoulders Display',Impact,sans-serif;font-weight:900;font-size:40px;line-height:1}
+.ladder .at b{color:var(--accent)}
+.ladder small{font-size:21px;font-weight:600;opacity:.8}
+.split .bar{display:flex;height:30px;border-radius:15px;overflow:hidden;gap:4px}
+.split .bar i{display:block;height:100%}
+.split ul{list-style:none;display:grid;grid-template-columns:repeat(2,1fr);gap:10px 30px;margin-top:18px}
+.split li{font-size:26px;font-weight:500;display:flex;align-items:center;gap:12px}
+.split li b{font-weight:700;margin-left:auto}
+.split li i{width:20px;height:20px;border-radius:50%;flex:none}
+.k1{background:var(--accent)}.k2{background:color-mix(in srgb,var(--accent) 55%,var(--fg))}.k3{background:var(--fg)}.k4{background:color-mix(in srgb,var(--fg) 45%,transparent)}
 /* gallery */
 .gallery{max-width:1500px;margin:0 auto;padding:56px 32px 96px;color:#ECE8FF}
 .gallery h1{font-family:'Big Shoulders Display',Impact,sans-serif;font-weight:900;font-size:88px;line-height:.95}
@@ -491,6 +607,7 @@ ${c.body ? `<p class="b">${esc(c.body)}</p>` : ""}
 <body><main class="gallery">
 <h1>Your Switchboard Wrapped ${esc(stats.window.title)}</h1>
 <p class="lede">${n(stats.totals.prompts)} prompts across ${stats.agents.filter((a) => a.prompts).length} coding agents, read on this machine. ${pngs.length ? "Click a card to open its PNG. All the PNGs are in this folder, next to this page." : "To save a card, screenshot it, or install Chrome and run render again for PNGs."}</p>
+${stats.usage?.total?.tokens ? `<p class="warn">Cost is an estimate: your tokens priced at public API rates (${esc(stats.usage.pricing)}), not what your plans charged.${stats.usage.notSet?.length ? ` Not counted: ${esc(stats.usage.notSet.map((x) => `${x.agent} (${x.why})`).join("; "))}.` : ""}</p>` : ""}
 <p class="warn">Read every card before you post it. Quotes come from your own prompts with keys, emails and phone numbers removed, but names of people, clients or projects can still be in them.</p>
 <div class="shelf">${slots}</div>
 <div class="coach">${list("What you do well", coach.strengths)}${list("Where it costs you", coach.weaknesses)}${list("Try this next", coach.tips)}</div>

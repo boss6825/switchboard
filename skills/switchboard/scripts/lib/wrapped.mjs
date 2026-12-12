@@ -21,12 +21,13 @@ import { agent as getAgent, allAgents, agentNames } from "./agents/index.mjs";
 import { die, usage, parseArgs, readJSON, writeJSON, readText, tilde, which, exists, home, CLI } from "./util.mjs";
 import { bold, dim, cyan } from "./ui.mjs";
 import { scan, sample, windowFor, prettyModel } from "./wrapped-stats.mjs";
-import { buildCards, pageHtml, duration } from "./wrapped-cards.mjs";
+import { buildCards, pageHtml, duration, money, compact } from "./wrapped-cards.mjs";
+import { usageScan } from "./wrapped-usage.mjs";
 import { ping } from "./telemetry.mjs";
 
 const SPEC = {
   year: "value", since: "value", until: "value", "all-time": "bool", agent: "value", out: "value",
-  sample: "value", reshuffle: "bool", soulmate: "value", json: "bool", handle: "value", "no-png": "bool", open: "bool", quiet: "bool",
+  sample: "value", reshuffle: "bool", soulmate: "value", json: "bool", handle: "value", "no-png": "bool", open: "bool", quiet: "bool", "no-usage": "bool",
 };
 
 const SOULMATE = {
@@ -78,6 +79,10 @@ export function digest(stats, { quotes = true } = {}) {
   const L = [];
   L.push(`Period: ${stats.window.title} (time zone ${stats.timeZone}).`);
   L.push(`Chats: ${n(T.sessions)} (${n(T.automatedSessions)} automated). Prompts typed: ${n(T.prompts)}. Active days: ${T.activeDays}. Hours with an agent: ${n(T.hours)}; hours agents worked between prompts: ${n(T.agentRunHours)}.`);
+  const U = stats.usage;
+  if (U?.total?.tokens) {
+    L.push(`Tokens processed (input, cache reads, cache writes and output): ${compact(U.total.tokens)} across ${n(U.total.calls)} model calls; ${compact(U.total.cacheRead)} read from cache, ${compact(U.total.output)} written by the models. At API prices that is ${money(U.total.cost)} (an estimate, not what plans charged); caching saved ${money(U.total.savings)}. By agent: ${U.agents.map((a) => `${a.label} ${money(a.cost)} / ${compact(a.tokens)}`).join("; ")}. Priciest day: ${U.priciestDay ? `${money(U.priciestDay.cost)} on ${U.priciestDay.day}` : "-"}. Top model by cost: ${U.models[0] ? `${prettyModel(U.models[0].id) || U.models[0].id} ${money(U.models[0].cost)}` : "-"}.${U.notSet?.length ? ` Not counted: ${U.notSet.map((x) => x.agent).join(", ")}.` : ""}`);
+  }
   L.push(`Agents by prompts: ${stats.agents.map((a) => `${a.label} ${n(a.prompts)} prompts / ${a.hours} h / ${a.sessions} chats`).join("; ")}.`);
   if (stats.models.length) L.push(`Models by prompts: ${stats.models.map((m) => `${m.name} ${pct(m.share)}`).join(", ")}.`);
   L.push(`Peak hour ${hourName(tm.peakHour)}; ${pct(tm.nightShare)} of prompts between 10 PM and 5 AM, ${pct(tm.earlyShare)} between 5 and 9 AM (${tm.chronotype}). Favorite day ${tm.favoriteDay}. Longest streak ${tm.streak?.n || 0} days. Busiest day ${tm.busiestDay ? `${tm.busiestDay.day} with ${tm.busiestDay.prompts} prompts` : "-"}.`);
@@ -132,7 +137,7 @@ export const PERSONA_SHAPE = `{
   "aiVerdict":   { "survival": 0, "headline": "≤ 150 chars: will the machines spare them", "quotes": [ { "agent": "Codex", "quote": "≤ 160 chars, that agent's own words if you asked it" } ] },
   "rage":        { "comment": "≤ 150 chars about how they swear and crash out" },
   "catchphrase": { "comment": "≤ 150 chars" },
-  "captions":    { "topAgents": "≤ 150 chars", "hours": "≤ 150 chars", "longestRun": "≤ 150 chars", "typos": "≤ 150 chars, about the ranked typos" },
+  "captions":    { "cost": "≤ 150 chars, a flex about what their tokens would have cost at API prices", "tokens": "≤ 150 chars, a flex about how many tokens they burned", "topAgents": "≤ 150 chars", "hours": "≤ 150 chars", "longestRun": "≤ 150 chars", "typos": "≤ 150 chars, about the ranked typos" },
   "coach":       { "strengths": ["3 items"], "weaknesses": ["3 items, honest"], "tips": ["3 concrete habits to try"] },
   "extraCards":  [ { "question": "...", "answer": "≤ 24 chars", "body": "≤ 160 chars", "facts": { "label": "value" } } ]
 }`;
@@ -221,7 +226,9 @@ function terminalSummary(stats, ms) {
   const tm = stats.time;
   const a = stats.agents[0];
   const sw = stats.mood.abuse[0];
+  const U = stats.usage;
   const rows = [
+    ...(U?.total?.tokens ? [["API cost", `${money(U.total.cost)} at API prices (${U.pricing})`], ["Tokens", `${compact(U.total.tokens)} burned, ${compact(U.total.output)} written by the models`]] : []),
     ["Top agent", a ? `${a.label} (${pct(a.prompts / Math.max(1, T.prompts))} of ${n(T.prompts)} prompts)` : "-"],
     ["Hours", `${n(Math.round(T.hours))} on the line, peak hour ${hourName(tm.peakHour)} (${tm.chronotype.toLowerCase()})`],
     ["Longest run", stats.marathon.longestRun ? `${duration(stats.marathon.longestRun.ms)} (${stats.marathon.longestRun.agent}${stats.marathon.longestRun.project ? `, ${stats.marathon.longestRun.project}` : ""})` : "-"],
@@ -249,6 +256,16 @@ async function cmdScan(o) {
   const t0 = Date.now();
   const tty = process.stderr.isTTY && !o.json && !o.quiet;
   const { stats, prompts, skipped } = await scan({ window: win, agents, onProgress: (l) => tty && process.stderr.write(`\r${dim(`reading ${l} chats…`)}\x1b[K`) });
+  // Tokens and their API cost, for the cost and tokens cards. Fetches the public
+  // price list once a day; nothing about the person is sent.
+  if (!o["no-usage"]) {
+    if (tty) process.stderr.write(`\r${dim("counting tokens…")}\x1b[K`);
+    try {
+      stats.usage = await usageScan({ window: win, agents });
+    } catch (e) {
+      skipped.push(`token usage: ${e.message}`);
+    }
+  }
   if (tty) process.stderr.write("\r\x1b[K");
   if (!stats.totals.prompts) die(`no prompts found for ${win.title}. Run ${CLI} doctor to see which agents and chat stores were found${o.year ? "" : ", or try --all-time"}.`);
 
@@ -266,6 +283,8 @@ async function cmdScan(o) {
   if (!o.quiet) {
     console.log(terminalSummary(stats, Date.now() - t0));
     for (const s of skipped) console.log(dim(`(could not read ${s})`));
+    for (const x of stats.usage?.notSet || []) console.log(dim(`(tokens and cost: ${x.agent} not counted; ${x.why})`));
+    for (const x of stats.usage?.failed || []) console.log(dim(`(tokens and cost: could not read ${x.agent}: ${x.why})`));
     console.log(`\nNumbers and the brief: ${cyan(tilde(dir))}\nCards will go to: ${cyan(link(fileUrl(cardsDirFor(o, win)), cardsDirFor(o, win)))}`);
     console.log(`\nNext, for the fun cards (alter ego, coding soulmate, honeytrap odds, what your agents think):
   ${bold("Inside a coding agent:")} it reads ${tilde(path.join(dir, "brief.md"))}, writes persona.json, then runs ${CLI} wrapped render.
