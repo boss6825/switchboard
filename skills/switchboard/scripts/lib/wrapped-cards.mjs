@@ -6,28 +6,20 @@
 // indicator lamps that light when a line is busy, and patch cords between jacks.
 
 
-import { readFileSync } from "node:fs";
-import { illustration } from "./wrapped/art.mjs";
-
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const n = (x) => Number(x || 0).toLocaleString("en-US");
 const pct = (x) => `${Math.round((x || 0) * 100)}%`;
 
-const paper = "#FFF9E9";
-const ink = "#171421";
 export const THEMES = {
-  blue: { bg: "#2944D9", fg: paper, accent: "#FFCB43" },
-  bakelite: { bg: "#201B3D", fg: paper, accent: "#FFD454" },
-  amber: { bg: "#FFD04B", fg: ink, accent: "#FE5739" },
-  lilac: { bg: "#D4CAFF", fg: "#232187", accent: "#FF68A3" },
-  red: { bg: "#FF573D", fg: ink, accent: "#FFD84F" },
-  green: { bg: "#68E3B4", fg: "#0F2823", accent: "#3251E2" },
-  pink: { bg: "#FF95C0", fg: "#41152D", accent: "#FA452E" },
-  spy: { bg: "#201824", fg: paper, accent: "#FF654B" },
-  night: { bg: "#14256D", fg: paper, accent: "#FFCF4D" },
-  hero: { bg: "#2737AA", fg: paper, accent: "#FFCF4D", highlight: "#FFCF4D" },
-  trophy: { bg: "#FFE7CB", fg: "#332068", accent: "#FF7845", highlight: "#AA3211" },
-  lime: { bg: "#DAF578", fg: ink, accent: "#9274FF" },
+  blue: { bg: "#2335E8", fg: "#ECE8FF", accent: "#FFC21A", lampOff: "rgba(236,232,255,.16)" },
+  bakelite: { bg: "#24130B", fg: "#ECE8FF", accent: "#FFC21A", lampOff: "rgba(236,232,255,.12)" },
+  amber: { bg: "#FFC21A", fg: "#24130B", accent: "#F0412B", lampOff: "rgba(36,19,11,.14)" },
+  lilac: { bg: "#ECE8FF", fg: "#2335E8", accent: "#FF6FB5", lampOff: "rgba(35,53,232,.13)" },
+  red: { bg: "#F0412B", fg: "#24130B", accent: "#FFC21A", lampOff: "rgba(36,19,11,.16)" },
+  green: { bg: "#00C389", fg: "#24130B", accent: "#ECE8FF", lampOff: "rgba(36,19,11,.14)" },
+  pink: { bg: "#FF6FB5", fg: "#24130B", accent: "#2335E8", lampOff: "rgba(36,19,11,.14)" },
+  spy: { bg: "#24130B", fg: "#ECE8FF", accent: "#F0412B", lampOff: "rgba(236,232,255,.12)" },
+  night: { bg: "#101C7A", fg: "#ECE8FF", accent: "#FFC21A", lampOff: "rgba(236,232,255,.12)" },
 };
 
 const hourName = (h) => (h === 0 ? "midnight" : h === 12 ? "noon" : h < 12 ? `${h} AM` : `${h - 12} PM`);
@@ -234,7 +226,7 @@ export function buildCards(stats, persona = {}) {
     out.push(
       card({
         id: "alter-ego",
-        theme: "hero",
+        theme: "blue",
         question: "Your agents see you as",
         answer: ae.movie,
         body: ae.movieWhy,
@@ -253,7 +245,7 @@ export function buildCards(stats, persona = {}) {
     out.push(
       card({
         id: "best-project",
-        theme: "trophy",
+        theme: "lilac",
         question: "Your project of the year",
         answer: bp.title || proj.name,
         body: bp.why || proj.about || `${n(proj.hours)} hours and ${n(proj.prompts)} prompts. It got the most of you.`,
@@ -312,7 +304,7 @@ export function buildCards(stats, persona = {}) {
     out.push(
       card({
         id: "typos",
-        theme: "lime",
+        theme: "green",
         question: "Your typo of the year",
         answer: `“${ty.top[0].typo}”`,
         answerMax: 200,
@@ -360,33 +352,131 @@ export function buildCards(stats, persona = {}) {
 
 // ----------------------------------------------------------------- page
 
-// Keep each exported page self-contained, including its open-source typefaces.
-// The OFL notices travel with the HTML as well as the source fonts.
-function asset(name, encoding = "utf8") {
-  return readFileSync(new URL(`./wrapped/${name}`, import.meta.url), encoding);
-}
+const FONTS = "https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@800;900&family=Instrument+Sans:wght@400;500;600;700&display=block";
 
-function font(file, family, weight) {
-  return `/* ${asset(`${file}-OFL.txt`)} */
-@font-face{font-family:"${family}";font-weight:${weight};src:url(data:font/woff2;base64,${asset(`${file}.woff2`, "base64")}) format("woff2")}`;
-}
+const CSS = `
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#1a1a1a;font-family:'Instrument Sans','Helvetica Neue',Arial,sans-serif;-webkit-font-smoothing:antialiased}
+.card{width:1080px;height:1350px;position:relative;overflow:hidden;background:var(--bg);color:var(--fg);padding:68px 80px 60px;display:flex;flex-direction:column}
+.top{display:flex;justify-content:space-between;align-items:center;font-size:27px;font-weight:600;letter-spacing:.005em}
+.top .brand{display:flex;align-items:center;gap:14px}
+.top .brand i{width:22px;height:22px;border-radius:50%;background:var(--accent);box-shadow:0 0 18px var(--accent)}
+.q,.a,.b,.top,.foot{flex:none}
+.q{font-size:46px;font-weight:500;line-height:1.14;margin-top:84px;max-width:880px}
+.a{font-family:'Big Shoulders Display','Arial Narrow',Impact,sans-serif;font-weight:900;line-height:.9;letter-spacing:-.005em;margin-top:26px;width:100%;max-height:470px;overflow:hidden;overflow-wrap:normal}
+.b{font-size:37px;line-height:1.3;margin-top:34px;max-width:900px;font-weight:500;max-height:300px;overflow:hidden}
+.panel{margin-top:auto;padding-top:40px;flex:none}
+.foot{display:flex;justify-content:space-between;align-items:baseline;font-size:25px;font-weight:500;margin-top:44px;padding-top:26px;border-top:3px solid color-mix(in srgb,var(--fg) 22%,transparent)}
+.foot b{font-weight:700}
+.lamps{display:flex;gap:10px;flex-wrap:nowrap}
+.lamp{width:var(--s);height:var(--s);border-radius:50%;background:var(--lampOff);flex:none}
+.lamp.on{background:color-mix(in srgb,var(--accent) calc(var(--g)*100%),var(--lampOff));box-shadow:0 0 calc(var(--g)*26px) color-mix(in srgb,var(--accent) calc(var(--g)*80%),transparent)}
+.clock{display:flex;flex-direction:column;gap:16px}
+.clock .row{display:flex;align-items:center;gap:20px}
+.clock .lbl{width:64px;font-size:28px;font-weight:700;flex:none}
+.clock .lamps{flex:1;justify-content:space-between}
+.clock .ticks{font-size:22px;opacity:.75}
+.clock .ticks .lamps span{width:56px;text-align:center}
+.cords{list-style:none;display:flex;flex-direction:column;gap:22px}
+.cords li{display:grid;grid-template-columns:48px 250px 1fr 190px;align-items:center;gap:18px;font-size:31px;font-weight:600}
+.cords .rank{font-family:'Big Shoulders Display',Impact,sans-serif;font-size:44px;font-weight:900}
+.cords .who{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cords .cord{height:16px;position:relative}
+.cords .cord i{position:absolute;left:0;top:0;height:16px;border-radius:8px;background:var(--accent)}
+.cords .cord i::after{content:"";position:absolute;right:-14px;top:-7px;width:30px;height:30px;border-radius:50%;background:var(--fg)}
+.cords .val{text-align:right;font-weight:500;opacity:.85;font-size:28px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:26px 40px;margin-top:34px}
+.facts div{border-top:3px solid color-mix(in srgb,var(--fg) 22%,transparent);padding-top:14px}
+.facts dt{font-size:24px;opacity:.75;font-weight:500}
+.facts dd{font-size:31px;font-weight:600;margin-top:6px;line-height:1.2}
+.panel>.facts:first-child{margin-top:0}
+.quote figcaption{font-size:24px;opacity:.8;font-weight:600}
+.quote blockquote{font-size:36px;line-height:1.28;font-weight:600;margin-top:14px;padding-left:28px;border-left:8px solid var(--accent)}
+.says{margin-top:34px;display:flex;flex-direction:column;gap:16px}
+.says p{font-size:29px;line-height:1.3}
+.also{border-top:3px solid color-mix(in srgb,var(--fg) 22%,transparent);padding-top:18px}
+.also span{font-size:26px;opacity:.75;font-weight:500}
+.also b{display:block;font-family:'Big Shoulders Display',Impact,sans-serif;font-weight:900;font-size:120px;line-height:.95;margin-top:8px;color:var(--accent)}
+.also p{font-size:31px;line-height:1.3;font-weight:500;margin-top:14px;max-width:880px}
+.says.many{gap:12px}.says.many p{font-size:25px}
+.par{display:flex;align-items:center;gap:22px;font-size:28px;font-weight:600}
+.par .lbl{width:170px;line-height:1.15;flex:none}
+.par .lamps{flex:1;justify-content:space-between}
+.par b{font-family:'Big Shoulders Display',Impact,sans-serif;font-size:80px;font-weight:900;margin-left:auto}
+.grid7{display:flex;flex-direction:column;gap:8px}
+.grid7 .row{display:flex;align-items:center;gap:16px}
+.grid7 .lbl{width:22px;font-size:20px;font-weight:600;opacity:.7;flex:none}
+.grid7 .lamps{flex:1;justify-content:space-between}
+.facts.four{grid-template-columns:repeat(4,1fr)}
+.facts.three{grid-template-columns:repeat(3,1fr);gap:22px 34px;margin-top:30px}
+.facts.three dd{font-size:30px}
+.cords.wide li{grid-template-columns:48px 380px 1fr 110px}
+.cords.tight{gap:14px}.cords.tight li{font-size:27px;grid-template-columns:40px 300px 1fr 90px}.cords.tight .rank{font-size:36px}.cords.tight .val{font-size:25px}
+.says h3{font-size:25px;font-weight:700;opacity:.8;margin-bottom:2px}
+.trio{display:grid;grid-template-columns:repeat(3,1fr);gap:30px;border-top:3px solid color-mix(in srgb,var(--fg) 22%,transparent);padding-top:22px}
+.trio span{font-size:23px;opacity:.75;font-weight:500}
+.trio b{display:block;font-family:'Big Shoulders Display',Impact,sans-serif;font-weight:900;font-size:58px;line-height:.95;margin-top:8px;color:var(--accent)}
+.trio p{font-size:23px;line-height:1.3;font-weight:500;margin-top:10px}
+.mention{border-top:3px solid color-mix(in srgb,var(--fg) 22%,transparent);padding-top:16px;margin-bottom:30px}
+.mention span{font-size:23px;opacity:.75;font-weight:500}
+.mention b{display:block;font-family:'Big Shoulders Display',Impact,sans-serif;font-weight:900;font-size:64px;line-height:1;margin-top:6px;color:var(--accent)}
+.mention p{font-size:25px;line-height:1.3;font-weight:500;margin-top:6px}
+.ranklbl{font-size:23px;opacity:.75;font-weight:500;margin-bottom:14px}
+.roast{font-size:32px;line-height:1.3;font-weight:600;padding-left:26px;border-left:8px solid var(--accent);margin-bottom:40px}
+.year figcaption{font-size:24px;opacity:.8;font-weight:600;margin-bottom:16px}
+.year .weeks{display:grid;grid-template-columns:repeat(var(--w),1fr);gap:3px}
+.year .weeks span{display:grid;grid-template-rows:repeat(7,1fr);gap:3px}
+.year i{display:block;aspect-ratio:1;border-radius:50%;background:var(--lampOff)}
+.year i.x{background:none}
+.year i.on{background:color-mix(in srgb,var(--accent) calc(var(--g)*100%),var(--lampOff));box-shadow:0 0 calc(var(--g)*12px) color-mix(in srgb,var(--accent) calc(var(--g)*80%),transparent)}
+.year .months{display:grid;grid-template-columns:repeat(var(--w),1fr);font-size:20px;font-weight:600;opacity:.75;margin-top:8px;white-space:nowrap}
+.year .months b{font-weight:600}
+/* gallery */
+.gallery{max-width:1500px;margin:0 auto;padding:56px 32px 96px;color:#ECE8FF}
+.gallery h1{font-family:'Big Shoulders Display',Impact,sans-serif;font-weight:900;font-size:88px;line-height:.95}
+.gallery .lede{font-size:20px;max-width:760px;line-height:1.5;margin-top:16px;opacity:.85}
+.shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(432px,1fr));gap:28px;margin-top:40px}
+.slot{width:432px;height:540px;overflow:hidden;border-radius:6px}
+.slot .card{transform:scale(.4);transform-origin:0 0}
+.slot a{display:block;color:inherit;text-decoration:none}
+.coach{margin-top:72px;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:36px}
+.coach h2{font-size:26px;font-weight:700;margin-bottom:12px}
+.coach li{font-size:18px;line-height:1.5;margin:0 0 10px 20px}
+.warn{margin-top:28px;font-size:16px;opacity:.7;max-width:760px;line-height:1.5}
+body.only{background:transparent}
+body.only .gallery>*:not(.shelf),body.only .slot:not(.pick){display:none}
+body.only .gallery{padding:0;max-width:none}
+body.only .shelf{display:block;margin:0}
+body.only .slot.pick{width:1080px;height:1350px;border-radius:0}
+body.only .slot.pick .card{transform:none}
+`;
+
+// Shrink each answer until it fits its box: long names and short numbers get
+// the biggest type that will fit without overflowing.
+const FIT = `
+function fit(el,max,min,h){let s=max;el.style.fontSize=s+'px';while((el.scrollWidth>el.clientWidth+1||el.scrollHeight>h)&&s>min){s-=4;el.style.fontSize=s+'px'}}
+function over(c){return c.scrollHeight>c.clientHeight+1}
+function go(){document.querySelectorAll('.card').forEach(c=>{const a=c.querySelector('.a'),b=c.querySelector('.b');if(a)fit(a,+a.dataset.max,72,460);if(b)fit(b,37,25,300);let s=a?parseFloat(a.style.fontSize):0;while(a&&over(c)&&s>72){s-=4;a.style.fontSize=s+'px'}let t=b?parseFloat(b.style.fontSize):0;while(b&&over(c)&&t>25){t-=1;b.style.fontSize=t+'px'}});document.body.dataset.ready=1}
+const only=new URLSearchParams(location.search).get('only');
+if(only){document.body.classList.add('only');document.querySelectorAll('.slot').forEach(s=>{if(s.dataset.n===only)s.classList.add('pick')})}
+(document.fonts?document.fonts.ready:Promise.resolve()).then(go);
+`;
 
 export function pageHtml(stats, cards, persona = {}, { handle = "", pngs = [] } = {}) {
-  const css = [font("anton", "Anton", 400), font("instrument-sans", "Instrument Sans", "400 700"), asset("cards.css")].join("\n");
   const coach = persona?.coach || {};
   const list = (title, items) => (items?.length ? `<section><h2>${esc(title)}</h2><ul>${items.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></section>` : "");
   const total = cards.length;
   const slots = cards
     .map((c, i) => {
       const t = THEMES[c.theme] || THEMES.blue;
-      const style = `--bg:${t.bg};--fg:${t.fg};--accent:${t.accent};--highlight:${t.highlight || t.fg}`;
-      const inner = `<article class="card" data-kind="${esc(c.id)}" style="${style}" aria-label="${esc(c.question)}">
+      const style = `--bg:${t.bg};--fg:${t.fg};--accent:${t.accent};--lampOff:${t.lampOff}`;
+      const inner = `<article class="card" style="${style}" aria-label="${esc(c.question)}">
 <header class="top"><span class="brand"><i></i>Switchboard Wrapped ${esc(stats.window.title)}</span><span>${i + 1} of ${total}</span></header>
 <p class="q">${esc(c.question)}</p>
-<div class="feature"><h2 class="a" data-max="${c.answerMax}">${esc(c.answer)}</h2>${illustration(c.id, i)}</div>
+<h2 class="a" data-max="${c.answerMax}">${esc(c.answer)}</h2>
 ${c.body ? `<p class="b">${esc(c.body)}</p>` : ""}
 <div class="panel">${c.panel}</div>
-<footer class="foot" style="--progress:${100*(i+1)/total}%;--step:${100/total}%"><span>${handle ? `<b>${esc(handle)}</b>` : ""}</span><span>Make yours: <b>npx switchboard-pro wrapped</b></span></footer>
+<footer class="foot"><span>${handle ? `<b>${esc(handle)}</b>` : ""}</span><span>Make yours: <b>npx switchboard-pro wrapped</b></span></footer>
 </article>`;
       const png = pngs[i];
       return `<div class="slot" data-n="${i + 1}">${png ? `<a href="${esc(png)}" download>${inner}</a>` : inner}</div>`;
@@ -395,12 +485,14 @@ ${c.body ? `<p class="b">${esc(c.body)}</p>` : ""}
   return `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Switchboard Wrapped ${esc(stats.window.title)}</title>
-<style>${css}</style></head>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="${FONTS}">
+<style>${CSS}</style></head>
 <body><main class="gallery">
 <h1>Your Switchboard Wrapped ${esc(stats.window.title)}</h1>
 <p class="lede">${n(stats.totals.prompts)} prompts across ${stats.agents.filter((a) => a.prompts).length} coding agents, read on this machine. ${pngs.length ? "Click a card to open its PNG. All the PNGs are in this folder, next to this page." : "To save a card, screenshot it, or install Chrome and run render again for PNGs."}</p>
 <p class="warn">Read every card before you post it. Quotes come from your own prompts with keys, emails and phone numbers removed, but names of people, clients or projects can still be in them.</p>
 <div class="shelf">${slots}</div>
 <div class="coach">${list("What you do well", coach.strengths)}${list("Where it costs you", coach.weaknesses)}${list("Try this next", coach.tips)}</div>
-</main><script>${asset("layout.js")}</script></body></html>`;
+</main><script>${FIT}</script></body></html>`;
 }
