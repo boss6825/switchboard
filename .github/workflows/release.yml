@@ -58,6 +58,7 @@ jobs:
         with:
           node-version: "24"
           package-manager-cache: false
+      - run: npm ci --prefix relay --include=dev
       - run: npm test
       # The documented setup path, end to end: npm install -g (a throwaway prefix),
       # then the sw that npm wrote. On Windows this is the recommended install.
@@ -88,8 +89,8 @@ jobs:
       - name: Mark the version already on npm
         if: steps.plan.outputs.baseline == 'true'
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.name "boss6825"
+          git config user.email "arpitsolanki6825@gmail.com"
           git tag -a "v${{ steps.plan.outputs.version }}" -m "Switchboard ${{ steps.plan.outputs.version }}, the version already on npm"
           git push origin "v${{ steps.plan.outputs.version }}"
 
@@ -103,6 +104,7 @@ jobs:
           set -euo pipefail
           npm install -g npm@11.19.0
           node scripts/release-plan.mjs --apply "$NEXT"
+          npm ci --prefix relay --include=dev
           npm test
 
           if npm view "switchboard-pro@${NEXT}" version >/dev/null 2>&1; then
@@ -159,8 +161,8 @@ jobs:
             fi
           fi
 
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.name "boss6825"
+          git config user.email "arpitsolanki6825@gmail.com"
           git add package.json skills/switchboard/scripts/lib/config.mjs .claude-plugin/plugin.json .claude-plugin/marketplace.json
           git commit -m "Release ${NEXT} [skip ci]"
           git fetch origin main

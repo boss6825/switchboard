@@ -65,7 +65,9 @@ test("dashboard: no serious or critical violations", async ({ page }) => {
 
 test("Wrapped preview: no serious or critical violations", async ({ page }) => {
   await signInWithMock(page, "/wrapped");
-  await expect(page.locator("main h1")).toBeVisible();
+  await page.waitForURL((url) => url.pathname === "/wrapped");
+  await expect(page).toHaveTitle("Code Wrapped · Switchboard");
+  await expect(page.getByRole("region", { name: "Sample Wrapped cards" })).toBeVisible();
   expect(await scan(page)).toEqual([]);
 });
 

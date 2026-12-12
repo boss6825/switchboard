@@ -252,7 +252,13 @@ function dictionary() {
   if (DICT !== undefined) return DICT;
   DICT = null;
   for (const f of ["/usr/share/dict/words", "/usr/dict/words"]) {
-    const txt = readText(f);
+    let txt;
+    try {
+      txt = readText(f);
+    } catch {
+      // System dictionaries are optional. Try the next path, then use agent words alone.
+      continue;
+    }
     if (txt) {
       DICT = new Set(txt.toLowerCase().split(/\r?\n/));
       break;

@@ -36,6 +36,18 @@ test("typos: words the agents never write, one keystroke from words they do", ()
   assert.equal(findTypos(new Map([["whcih", 6]]), new Map([["which", 9], ["whcih", 3]]), { dict: new Set() }).distinct, 0);
 });
 
+test("typos still work when neither system dictionary is readable", (t) => {
+  const read = fs.readFileSync;
+  t.mock.method(fs, "readFileSync", (file, ...args) => {
+    if (file === "/usr/share/dict/words" || file === "/usr/dict/words") {
+      throw Object.assign(new Error("missing dictionary"), { code: "ENOENT" });
+    }
+    return read(file, ...args);
+  });
+  const result = findTypos(new Map([["whcih", 2]]), new Map([["which", 4]]));
+  assert.deepEqual(result.top, [{ typo: "whcih", meant: "which", n: 2 }]);
+});
+
 test("only what the person typed counts as their words", () => {
   assert.equal(ownWords('fix this <pasted_content id="a">ERROR stack trace fuck</pasted_content>'), "fix this  [pasted]");
   assert.equal(ownWords("<!-- reply 1 -->\n> the agent said this\nmy answer").trim(), "my answer");
@@ -130,11 +142,14 @@ test("cards fall back to numbers when the persona is empty", () => {
 
 test("telemetry is off without a counter address and can be turned off", () => {
   const s = sandbox();
-  let r = s.run(["telemetry"]);
+  const env = { CI: "", DO_NOT_TRACK: "" };
+  let r = s.run(["telemetry"], { env });
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /no counter address, so nothing is sent/);
-  r = s.run(["telemetry", "off"]);
+  r = s.run(["telemetry", "off"], { env });
   assert.match(r.stdout, /off \(turned off with telemetry off\)/);
-  r = s.run(["telemetry", "status"], { env: { DO_NOT_TRACK: "1" } });
-  assert.match(r.stdout, /off/);
+  r = s.run(["telemetry", "status"], { env: { ...env, CI: "true" } });
+  assert.match(r.stdout, /off \(running in CI\)/);
+  r = s.run(["telemetry", "status"], { env: { ...env, DO_NOT_TRACK: "1" } });
+  assert.match(r.stdout, /off \(DO_NOT_TRACK is set\)/);
 });
