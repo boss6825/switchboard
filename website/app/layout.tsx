@@ -32,7 +32,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="en" className={fontVariables}>
       <body>
         {children}
-        <Analytics />
+        {/* The script is served by Vercel at /_vercel/insights; elsewhere (local, CI) it 404s. */}
+        {process.env.VERCEL ? <Analytics /> : null}
       </body>
     </html>
   );
