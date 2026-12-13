@@ -45,6 +45,15 @@ test.describe("tap targets", () => {
     test(`every link and button on ${path} is at least 44 x 44`, async ({ page }, info) => {
       expect(isPhone(info)).toBe(true);
       await page.goto(path);
+      // measure the settled layout: entry animations (CopyCommand's pop scales from 0.94) shrink boxes mid-flight
+      await page.evaluate(() =>
+        Promise.all(
+          document
+            .getAnimations()
+            .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+            .map((a) => a.finished.catch(() => undefined)),
+        ),
+      );
       const small = await page.evaluate(() => {
         // WCAG 2.5.8's "inline" exception: a link inside a sentence is as tall as the line it sits in
         // (the sign-in page's "terms" and "Privacy"). Controls on their own must still be 44 x 44.
